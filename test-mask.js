@@ -1,0 +1,22 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const read=name=>fs.readFileSync('src/main/assets/'+name+'.js','utf8')
+const {mask,scan,observer}=new Function(read('mask')+';'+read('scan')+';return {mask,scan,observer}')()
+function frame(...heights){
+ const gray=new Uint8Array(1536*707)
+ for(const h of heights)for(const [x,points] of mask)for(const [dx,dy] of points)gray[(dy+h)*1536+x+dx]=255
+ return scan(gray)
+}
+const before=frame(),after=frame(587),shifted=frame(308)
+assert.equal(before.length,0)
+assert.ok(after.length&&shifted.length)
+let watch=observer()
+assert.equal(watch(after,0,true),'blocked')
+assert.equal(watch(shifted,100),'blocked')
+watch=observer()
+assert.equal(watch(before,0,true),'waiting')
+assert.equal(watch(frame(300,400),300),'blocked')
+watch=observer();watch(before,0,true)
+assert.equal(watch(shifted,9000),'expired')
+watch=observer();watch(before,0,true)
+assert.equal(watch(after,1000),'review')
+console.log('mask shift, ambiguity, stale and timeout OK')

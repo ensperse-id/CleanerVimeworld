@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.INTERNET"/>
- <application android:label="Vime Cleaner" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <queries><package android:name="com.vimeworld.launcher"/></queries>
+ <application android:icon="@drawable/vime" android:dataExtractionRules="@xml/extraction" android:label="VimeUtilities" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
  <service android:name=".GuildKeys" android:label="Гильдия · команды" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
  <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
  <meta-data android:name="android.view.im" android:resource="@xml/input"/>
@@ -9,7 +11,7 @@
  <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
  <meta-data android:name="android.accessibilityservice" android:resource="@xml/watch"/>
  </service>
- <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+ <activity android:name=".Main" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  </activity></application>
 </manifest>

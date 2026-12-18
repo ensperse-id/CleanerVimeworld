@@ -4,21 +4,35 @@ import android.content.*;
 import android.webkit.*;
 import android.os.Bundle;
 import org.json.*;
-import java.net.*;
+import android.view.*;
+import android.widget.*;
+import android.text.InputType;
+import android.net.*;
 import java.io.*;
 import java.util.concurrent.*;
 
 public class Main extends Activity {
  WebView view;
+ Api api;
+ volatile Future<?> pending;
+ GamePanel panel;
+ boolean resumed;
+ String notice;
+ String link;
+ static final String GAME="com.vimeworld.launcher";
  ExecutorService work=Executors.newSingleThreadExecutor();
  public void onCreate(Bundle b){
   super.onCreate(b);
+  api=new Api(this);
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   view=new WebView(this);
   view.setOnApplyWindowInsetsListener((v,i)->{
    v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
   });
   setContentView(view);
   view.getSettings().setJavaScriptEnabled(true);
+  view.getSettings().setAllowFileAccess(false);
+  view.getSettings().setAllowContentAccess(false);
   view.getSettings().setBlockNetworkLoads(true);
   view.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
@@ -26,15 +40,83 @@ public class Main extends Activity {
   view.addJavascriptInterface(new Bridge(),"Native");
   view.loadUrl("file:///android_asset/index.html");
  }
- public void onDestroy(){work.shutdownNow();view.destroy();super.onDestroy();}
- String get(String path)throws Exception{
-  HttpURLConnection c=(HttpURLConnection)new URL("https://api.vimeworld.com/"+path).openConnection();
-  c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
-  try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){
-   StringBuilder s=new StringBuilder(); String l;
-   while((l=in.readLine())!=null)s.append(l);
-   return s.toString();
-  }finally{c.disconnect();}
+ public void onResume(){
+  super.onResume();resumed=true;
+  if(notice!=null){toast(notice);notice=null;}
+  if(link!=null){
+   String page=link;link=null;
+   new AlertDialog.Builder(this).setTitle("Ссылка из чата")
+    .setMessage("Проверь ответ на /api dev в игре. Открыть страницу "+Uri.parse(page).getHost()+"?")
+    .setPositiveButton("Открыть",(d,w)->openPage(page)).setNegativeButton("Отмена",null).show();
+  }
+ }
+ public void onPause(){resumed=false;super.onPause();}
+ public void onDestroy(){
+  closePanel();work.shutdownNow();view.destroy();super.onDestroy();
+ }
+ void toast(String text){
+  runOnUiThread(()->Toast.makeText(this,text,Toast.LENGTH_LONG).show());
+ }
+ void js(String script){
+  runOnUiThread(()->{if(!isDestroyed())view.evaluateJavascript(script,null);});
+ }
+ void closePanel(){
+  if(panel!=null){panel.close();panel=null;}
+  if(pending!=null)pending.cancel(true);
+ }
+ boolean available(){
+  try{getPackageManager().getApplicationInfo(GAME,0);}
+  catch(Exception e){toast("Откройте VimeWorld и зайдите на сервер MiniGames");return false;}
+  if(Prompt.active==null){toast("Включи службу «Гильдия · проверка запроса»");return false;}
+  return true;
+ }
+ void installPanel(boolean dev,float x,float y,int delay,int timeout){
+  closePanel();GuildKeys.clear();
+  if(Prompt.active==null){js("queue?.stop()");return;}
+  panel=new GamePanel(this,Prompt.active,dev,x,y,delay,timeout);
+  panel.waitForGame();
+  toast("Вернись в уже открытую игру через недавние приложения");
+ }
+ void openPage(String page){
+  if(!GamePanel.official(page))return;
+  WebView browser=new WebView(this);
+  browser.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+  browser.getSettings().setAllowFileAccess(false);
+  browser.getSettings().setAllowContentAccess(false);
+  browser.setWebViewClient(new WebViewClient(){
+   public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+   public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+    if(r.isForMainFrame()&&page.equals(r.getUrl().toString()))return null;
+    return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+   }
+  });
+  AlertDialog d=new AlertDialog.Builder(this).setView(browser)
+    .setPositiveButton("Ввести токен",(a,w)->tokenDialog()).setNegativeButton("Закрыть",null).create();
+  d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  d.setOnDismissListener(a->{browser.clearHistory();browser.destroy();});
+  d.show();browser.loadUrl(page);
+ }
+ void tokenDialog(){
+  EditText field=new EditText(this);
+  field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+  field.setSaveEnabled(false);
+  field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Токен DEV").setView(field)
+   .setMessage("Вставь токен с официальной страницы. После проверки он заменит сохранённый.")
+   .setPositiveButton("Проверить и сохранить",(dialog,w)->{
+    String input=field.getText().toString().trim();
+    if(!input.isEmpty())verifyToken(input);
+   }).setNegativeButton("Отмена",null).create();
+  d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  d.setOnDismissListener(a->field.setText(""));
+  d.show();
+ }
+ void verifyToken(String t){
+  work.execute(()->{
+   try{api.verify(t);toast("DEV · подключён");}
+   catch(Exception e){api.failed();toast("Не удалось подтвердить DEV. Проверь токен, сеть и лимит.");}
+  });
  }
  void reply(String data){
   runOnUiThread(()->{if(!isDestroyed())view.evaluateJavascript("done("+JSONObject.quote(data)+")",null);});
@@ -47,6 +129,7 @@ public class Main extends Activity {
   @JavascriptInterface public void reset(){runOnUiThread(GuildKeys::clear);}
   @JavascriptInterface public void copy(String name,String client){
    if(name.matches("[\\p{L}0-9_]{1,32}"))runOnUiThread(()->{
+    if(!resumed||!hasWindowFocus())return;
     GuildKeys.clear();
     if(client.matches("[a-zA-Z0-9_.]+")&&client.contains(".")){
      getSharedPreferences("client",0).edit().putString("package",client).apply();
@@ -54,30 +137,36 @@ public class Main extends Activity {
     }
     getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Guild","/g kick "+name));});
   }
-  @JavascriptInterface public void load(String nick){
+  @JavascriptInterface public String status(){return api.status();}
+  @JavascriptInterface public void token(){runOnUiThread(Main.this::tokenDialog);}
+  @JavascriptInterface public void verify(){verifyToken("");}
+  @JavascriptInterface public void remove(){work.execute(()->{api.remove();toast("Токен удалён");});}
+  @JavascriptInterface public void automatic(float x,float y,int delay,int timeout){
+   if(available())runOnUiThread(()->installPanel(true,x,y,delay,timeout));
+  }
+  @JavascriptInterface public boolean panel(){
+   if(!available())return false;
+   runOnUiThread(()->installPanel(false,0,0,0,0));return true;
+  }
+  @JavascriptInterface public String history(){return getPreferences(0).getString("history","Запусков пока нет");}
+  @JavascriptInterface public void report(String line,String journal){
+   getPreferences(0).edit().putString("history",journal).apply();
+   runOnUiThread(()->{if(panel!=null)panel.update(line);});
+  }
+  @JavascriptInterface public void finishRun(){runOnUiThread(Main.this::closePanel);}
+  @JavascriptInterface public void load(String kind,String query){
    work.execute(()->{
-    try{
-     JSONArray me=new JSONArray(get("user/name/"+URLEncoder.encode(nick,"UTF-8")));
-     JSONObject user=me.getJSONObject(0);
-     if(!user.getString("username").equalsIgnoreCase(nick))throw new IOException();
-     int guild=user.getJSONObject("guild").getInt("id");
-     JSONObject g=new JSONObject(get("guild/get?id="+guild));
-     if(g.getInt("id")!=guild)throw new IOException();
-     JSONArray members=g.getJSONArray("members");
-     JSONObject live=new JSONObject();
-     for(int i=0;i<members.length();i+=50){
-      StringBuilder ids=new StringBuilder();
-      for(int j=i;j<Math.min(i+50,members.length());j++){
-       if(j>i)ids.append(',');
-       ids.append(members.getJSONObject(j).getJSONObject("user").getInt("id"));
-      }
-      JSONArray a=new JSONArray(get("user/session/"+ids));
-      for(int j=0;j<a.length();j++){
-       JSONObject p=a.getJSONObject(j);live.put(p.getString("id"),p);
-      }
-     }
-     reply(g.put("self",user.getInt("id")).put("live",live).toString());
-    }catch(Exception e){reply("");}
+    try{reply(api.roster(kind,query,0).toString());}
+    catch(Exception e){api.failed();reply("");}
+   });
+  }
+  @JavascriptInterface public void recheck(int guild,int user,int run,int serial){
+   if(pending!=null)pending.cancel(true);
+   pending=work.submit(()->{
+    String data="";
+    try{data=api.roster("id",String.valueOf(guild),user).toString();}
+    catch(Exception e){api.failed();}
+    js("checked("+run+","+serial+","+JSONObject.quote(data)+")");
    });
   }
  }

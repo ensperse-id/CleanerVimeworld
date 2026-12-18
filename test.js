@@ -8,3 +8,10 @@ check(0);r.min=1;check(1);r.min=2;m.guildCoins=9;check(1)
 p.online.value=true;check(0);p.online.value=false;m.status='OFFICER';check(0)
 m.status='MEMBER';r.keep=['test'];check(0);r.keep=[];p.lastSeen=0;check(0)
 p.lastSeen=86400;r.filters=[];check(0)
+delete g.self
+r.filters=[[0,14],[2,10]];check(1)
+m.status='LEADER';check(0);m.status='MEMBER'
+p.guild.id=4;check(0);p.guild.id=3
+delete p.online;check(0);p.online={value:false}
+delete m.guildCoins;check(0)
+console.log('filters OK')

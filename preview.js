@@ -3,7 +3,13 @@ const read=name=>fs.readFileSync('src/main/assets/'+name,'utf8')
 function demo(){
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
-  settings:()=>JSON.stringify({nick:'Player'}),reset(){},save(){},keyboard:help,access:help,
+  settings:()=>JSON.stringify({guild:'Демо'}),
+  status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
+  token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
+  recheck(id,user,run,serial){
+   const g=window.sample
+   checked(run,serial,JSON.stringify({...g,live:{[user]:g.live[user]}}))
+  },reset(){},save(){},keyboard:help,access:help,
   copy(name){alert('Пример команды /g kick '+name)},
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
@@ -13,12 +19,14 @@ function demo(){
     g.live[p.id]=p
     g.members.push({user:p,status:i?'MEMBER':'LEADER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
    })
+   window.sample=g
    done(JSON.stringify(g))
   }
  }
 }
 let page=read('index.html').replace('<link rel=stylesheet href=style.css>','<style>'+read('style.css')+'</style>')
  .replace('<script src=sky.js></script>','<script>('+demo.toString()+')();'+read('sky.js')+'</script>')
+ .replace('<script src=queue.js></script>','<script>'+read('queue.js')+'</script>')
  .replace('<script src=rules.js></script>','<script>'+read('rules.js')+'</script>')
  .replace('Проверка никого не исключает','Демо · Вымышленные игроки').replace("btn.textContent='Скопировано · '+row.name","btn.textContent='Пример · '+row.name")
 for(const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1])

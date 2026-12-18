@@ -10,11 +10,12 @@ import java.io.*;
 import java.util.function.IntConsumer;
 
 public class Prompt extends AccessibilityService {
- static Prompt active;
- public void onAccessibilityEvent(AccessibilityEvent e){}
- public void onInterrupt(){active=null;}
+ static volatile Prompt active;
+ GamePanel panel;
+ public void onAccessibilityEvent(AccessibilityEvent e){if(panel!=null)panel.event(e);}
+ public void onInterrupt(){if(panel!=null)panel.stop();}
  protected void onServiceConnected(){active=this;}
- public void onDestroy(){active=null;super.onDestroy();}
+ public void onDestroy(){onInterrupt();active=null;super.onDestroy();}
  static void check(IntConsumer result){
   Prompt p=active;
   if(p==null||Build.VERSION.SDK_INT<30){result.accept(-1);return;}
@@ -40,10 +41,12 @@ public class Prompt extends AccessibilityService {
   });
  }
  private int match(Bitmap b)throws Exception{
-  if(Math.abs(b.getWidth()/(double)b.getHeight()-1536.0/707)>.03)return -1;
-  Bitmap scaled=Bitmap.createScaledBitmap(b,1536,707,true);
+  // Chat is left anchored. Preserve aspect and scale with the landscape height.
+  int width=Math.round(707f*b.getWidth()/b.getHeight());
+  if(width<900||width>2500)return -1;
+  Bitmap scaled=Bitmap.createScaledBitmap(b,width,707,true);
   int[] pix=new int[1536*707];
-  scaled.getPixels(pix,0,1536,0,0,1536,707);
+  scaled.getPixels(pix,0,1536,0,0,Math.min(width,1536),707);
   if(scaled!=b)scaled.recycle();
   for(int i=0;i<pix.length;i++){
    int c=pix[i];pix[i]=(2*((c>>16)&255)+((c>>8)&255))/3;

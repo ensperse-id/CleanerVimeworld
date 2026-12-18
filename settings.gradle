@@ -1,2 +1,3 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 rootProject.name='Guild'
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }

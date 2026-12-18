@@ -1,8 +1,9 @@
 function select(g,r,now){
  const rows=[]
- if(!r.filters.length||!g.members.some(m=>m.user.id===g.self))return rows
+ if(!r.filters.length||g.self!=null&&!g.members.some(m=>m.user.id===g.self))return rows
  for(const m of g.members){
-  const u=m.user,p=g.live[u.id]
+  const u=m.user,p=g.live[u?.id]
+  if(!Number.isSafeInteger(u?.id)||u.id<=0||typeof u.username!=="string")continue
   if(m.status!=='MEMBER'||u.id===g.self||p?.online?.value!==false||
      p.id!==u.id||p.username!==u.username||p.guild?.id!==g.id||
      !/^[a-zA-Zа-яА-ЯёЁ0-9_]{1,32}$/.test(u.username)||
@@ -15,7 +16,7 @@ function select(g,r,now){
   for(const [i,n,label] of r.filters){
    if(i===0||i===4?values[i]>=n:values[i]<n)hits.push(label+' '+n+' (факт '+values[i]+')')
   }
-  if(hits.length>=r.min)rows.push({name:u.username,hits})
+  if(hits.length>=r.min)rows.push({id:u.id,name:u.username,hits})
  }
  return rows
 }

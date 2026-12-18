@@ -7,12 +7,32 @@ import android.os.SystemClock;
 import android.text.InputType;
 
 public class GuildKeys extends InputMethodService {
+ static java.lang.ref.WeakReference<GuildKeys> visible=new java.lang.ref.WeakReference<>(null);
  static String pending;
+ public void onDestroy(){if(visible.get()==this)visible.clear();super.onDestroy();}
+ // Only permit a newly opened, empty game editor. Never retry a partial write.
+ static boolean sendDev(long after){
+  GuildKeys ime=visible.get();
+  if(ime==null||ime.opened<after||!ime.isInputViewShown())return false;
+  EditorInfo info=ime.getCurrentInputEditorInfo();
+  if(info==null||!Main.GAME.equals(info.packageName)||!plainText(info))return false;
+  InputConnection connection=ime.getCurrentInputConnection();
+  if(connection==null)return false;
+  ExtractedText t=connection.getExtractedText(new ExtractedTextRequest(),0);
+  if(t==null||t.text==null||t.startOffset!=0||t.text.length()!=0)return false;
+  if(!connection.commitText("/api dev",1))return false;
+  t=connection.getExtractedText(new ExtractedTextRequest(),0);
+  if(t==null||t.startOffset!=0||!"/api dev".contentEquals(String.valueOf(t.text))||
+    ime.getCurrentInputConnection()!=connection)return false;
+  ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
+  return true;
+ }
+ long opened;
  static long until;
  static boolean confirming,baseline;
  int epoch;
  static long token;
- public void onFinishInputView(boolean finishing){epoch++;super.onFinishInputView(finishing);}
+ public void onFinishInputView(boolean finishing){visible.clear();epoch++;super.onFinishInputView(finishing);}
  static void prepare(String n){
   token++;baseline=false;confirming=false;pending=n; until=SystemClock.elapsedRealtime()+60000;
  }
@@ -29,7 +49,7 @@ public class GuildKeys extends InputMethodService {
   panel.addView(note);
   LinearLayout row=new LinearLayout(this);panel.addView(row);
   insert=button(row,"Вставить",v->put());
-  button(row,"Стоп",v->{clear();update();requestHideSelf(0);});
+  button(row,"Стоп",v->{clear();update();if(Prompt.active!=null&&Prompt.active.panel!=null)Prompt.active.panel.stop();requestHideSelf(0);});
   button(row,"Клавиатуры",v->getSystemService(InputMethodManager.class).showInputMethodPicker());
   update();return panel;
  }
@@ -38,7 +58,7 @@ public class GuildKeys extends InputMethodService {
   row.addView(b,new LinearLayout.LayoutParams(0,-2,1));return b;
  }
  public void onStartInputView(EditorInfo info,boolean restarting){
-  super.onStartInputView(info,restarting);update();
+  super.onStartInputView(info,restarting);visible=new java.lang.ref.WeakReference<>(this);opened=SystemClock.elapsedRealtime();update();
   if(!allowed()||Prompt.active==null)return;
   final int session=++epoch;
   final long key=token;
@@ -61,9 +81,11 @@ public class GuildKeys extends InputMethodService {
  boolean allowed(){
   EditorInfo e=getCurrentInputEditorInfo();
   if(e==null||e.packageName==null||pending==null||until<=SystemClock.elapsedRealtime())return false;
+  return e.packageName.equals(getSharedPreferences("client",0).getString("package",""))&&plainText(e);
+ }
+ static boolean plainText(EditorInfo e){
   int type=e.inputType&InputType.TYPE_MASK_VARIATION;
-  return e.packageName.equals(getSharedPreferences("client",0).getString("package",""))
-    &&(e.inputType&InputType.TYPE_MASK_CLASS)==InputType.TYPE_CLASS_TEXT
+  return (e.inputType&InputType.TYPE_MASK_CLASS)==InputType.TYPE_CLASS_TEXT
     &&type!=InputType.TYPE_TEXT_VARIATION_PASSWORD&&type!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD&&type!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
  }
  void update(){
@@ -71,7 +93,7 @@ public class GuildKeys extends InputMethodService {
   EditorInfo e=getCurrentInputEditorInfo();
   note.setText("Приложение • "+(e==null?"—":e.packageName));
   insert.setEnabled(allowed());if(allowed()&&confirming)note.setText("Только если сервер запросил подтверждение после кика "+pending);
-  insert.setText(allowed()?(confirming?"/g confirm":"/g kick "+pending):"Нет команды");
+  insert.setText(allowed()?(confirming?"/guild confirm":"/g kick "+pending):"Нет команды");
  }
  void put(){
   if(!allowed()){update();return;}
@@ -83,7 +105,7 @@ public class GuildKeys extends InputMethodService {
   }
   boolean ready=baseline;String who=pending;
   boolean second=confirming;
-  String cmd=second?"/g confirm":"/g kick "+who;
+  String cmd=second?"/guild confirm":"/g kick "+who;
   clear();
   boolean ok=c.commitText(cmd,1);
   if(ok&&!second){

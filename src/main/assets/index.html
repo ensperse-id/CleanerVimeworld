@@ -1,33 +1,58 @@
 <!doctype html><html lang=ru><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>Vime Cleaner</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<title>VimeUtilities</title>
 <link rel=stylesheet href=style.css>
 <header>
-<canvas width=216 height=92 role=img aria-label="Vime Cleaner"></canvas>
-<button id=gear aria-label="Настройки" onclick="el('options').showModal()"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx=9 cy=7 r=2.5 /><circle cx=15 cy=17 r=2.5 /></svg></button>
+<canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
+<button id=gear aria-label="Настройки" onclick="optionsOpen()"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx=9 cy=7 r=2.5 /><circle cx=15 cy=17 r=2.5 /></svg></button>
 </header>
 <main><form id=form>
-<label id=player><svg viewBox="0 0 24 24"><circle cx=12 cy=7 r=4 /><path d="M4 21v-3q0-5 8-5t8 5v3"/></svg>
-<input id=nick required placeholder="Твой ник в VimeWorld" aria-label="Игровой ник" maxlength=32 autocomplete=off autocapitalize=none spellcheck=false></label>
+<div id=player>
+<select id=kind aria-label="Искать по"><option value=name>Название</option><option value=tag>Тег</option><option value=id>ID</option></select>
+<input id=guild required placeholder="Гильдия" aria-label="Гильдия" maxlength=64 autocomplete=off></div>
+<button type=button id=api onclick="optionsOpen()">API</button>
 <div class=title><h2>Условия чистки</h2>
 <select id=mode aria-label="Сочетание условий"><option value="Все включённые условия">Все сразу</option><option value="Хотя бы одно">Любое</option><option value="Минимум из включённых">Минимум N</option></select></div>
 <label id=count>Минимум совпадений<input id=num type=number min=1 max=6 value=2></label>
 <section id=filters></section>
 <details><summary><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Исключения</summary>
 <input id=keep aria-label="Исключения" placeholder="Ники через запятую">
-<small>Пропускаем тебя, игроков онлайн, участников с особыми ролями или неполными данными.</small></details>
+<small>Пропускаем игроков онлайн, участников с особыми ролями или неполными данными.</small></details>
 <button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
-<small style="text-align:center">Проверка никого не исключает</small></form>
+<small style="text-align:center">Проверка никого не исключает</small>
+<button id=start>Начать чистку</button></form>
+<div id=run hidden><span id=progress></span><div>
+<button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
+<button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
-<dialog id=options><h2>Клавиатура команд</h2><small>Клавиатура показывает имя пакета текущего приложения. Введи здесь точное имя пакета игры, чтобы разрешить вставку команды. После вставки кика на 30 секунд доступна кнопка /g confirm. Используй её только при новом запросе сервера для этого игрока. Оставь пустым для обычного копирования.</small>
-<input id=client placeholder="Имя пакета VimeWorld">
+<dialog id=options>
+<h2>API VimeWorld</h2><small id=connection></small>
+<button onclick="Native.token()">Ввести или заменить токен DEV</button>
+<button onclick="automatic()">Получить автоматически</button>
+<button onclick="Native.verify()">Проверить токен</button>
+<button onclick="Native.remove()">Удалить токен</button>
+<small>Токен необязателен. Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
+<details open><summary>Автоматизация</summary>
+<label>Тест без команд<input type=checkbox id=dry checked></label>
+<small>Серверные ответы и аккаунт в игровом окне пока нельзя надёжно проверить. Отправка исключений заблокирована.</small>
+<label>Панель в игре<input type=checkbox id=overlay></label>
+<label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
+<label>Интервал, мс<input type=number id=delay min=500 max=60000 value=3000 required></label>
+<label>После открытия чата, мс<input type=number id=chat min=250 max=5000 value=900 required></label>
+<label>Ожидание ответа, с<input type=number id=timeout min=3 max=120 value=20 required></label>
+<small>Центр кнопки чата в горизонтальном окне, в процентах ширины и высоты от левого верхнего угла. Укажи обе координаты перед /api dev.</small>
+<label>X, %<input type=number id=x min=0.1 max=30 step=0.1></label>
+<label>Y, %<input type=number id=y min=1 max=99 step=0.1></label>
+</details>
+<details><summary>Журнал последнего запуска</summary><pre id=log></pre></details><h2>Клавиатура команд</h2><small>Клавиатура показывает имя пакета текущего приложения. Проверь здесь точное имя пакета игры, чтобы разрешить вставку команды. После вставки кика на 30 секунд доступна кнопка /guild confirm. Используй её только при новом запросе сервера для этого игрока. Оставь пустым для обычного копирования.</small>
+<input id=client value="com.vimeworld.launcher" placeholder="Имя пакета VimeWorld">
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
 <p>Автовставка · Android 11+</p>
-<small>По желанию включи «Гильдия · проверка запроса». Служба получает снимок всего экрана при открытии клавиатуры команд в разрешённой игре с активным заданием. Снимки обрабатываются в памяти устройства. Дождись «Готово» до вставки кика. После отправки снова открой чат с этой клавиатурой. Если распознан запрос, появится текст /g confirm. Проверь, что запрос относится к нужному игроку, перед отправкой.</small>
-<button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="savePrefs();el('options').close()">Сохранить</button></p></dialog></main>
+<small>По желанию включи «Гильдия · проверка запроса». Служба получает снимок всего экрана при открытии клавиатуры команд в разрешённой игре с активным заданием. Снимки обрабатываются в памяти устройства. Дождись «Готово» до вставки кика. После отправки снова открой чат с этой клавиатурой. Если распознан запрос, появится текст /guild confirm. Проверь, что запрос относится к нужному игроку, перед отправкой.</small>
+<button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
 <script src=sky.js></script>
-<script src=rules.js></script><script>
+<script src=queue.js></script><script src=rules.js></script><script>
 const el=id=>document.getElementById(id)
 const fields=['Дней без игры ≥','Вклад опыта <','Вклад коинов <','Уровень <','Дней в гильдии ≥','Часов в игре <']
 const icons=[
@@ -49,46 +74,130 @@ fields.forEach((s,i)=>{
 const controls=[...document.querySelectorAll('input,select')]
 const prefs=JSON.parse(Native.settings())
 controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
-let rules,stamp
+let rules,stamp,clean,queue,copyRequest,generation=0
+function optionsOpen(){
+ el('log').textContent=Native.history()
+ el('options').showModal()
+}
+function status(){
+ el('connection').textContent=el('api').textContent='API · '+Native.status()
+}
+status();setInterval(status,1000)
+function valid(){
+ return [...el('options').querySelectorAll('input')].every(x=>x.reportValidity())
+}
+function automatic(){
+ if(!valid())return
+ if(!el('x').value||!el('y').value){el('x').required=el('y').required=true;valid();el('x').required=el('y').required=false;return}
+ savePrefs()
+ Native.automatic(+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000)
+}
 function savePrefs(){
  const data={}
  controls.forEach(x=>{data[x.id]=x.type==='checkbox'?x.checked:x.value})
  Native.save(JSON.stringify(data))
 }
-function change(){Native.reset();
+function change(){copyRequest=null;Native.reset();
  el('list').replaceChildren();el('msg').textContent=''
  fields.forEach((s,i)=>el('v'+i).disabled=!el('c'+i).checked)
  el('count').style.display=el('mode').selectedIndex===2?'flex':'none'
  el('num').disabled=el('mode').selectedIndex!==2
 }
-change();el('form').oninput=change
+change()
+el('form').oninput=()=>{change();savePrefs()}
+el('options').oninput=()=>{change();savePrefs()}
 el('form').onsubmit=e=>{
  e.preventDefault();change()
+ clean=e.submitter===el('start')
+ if(clean&&!valid()){optionsOpen();valid();return}
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
  const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
- if(!filters.length||min>filters.length||!el('nick').value.trim()){el('msg').textContent='Проверь ник, условия и число совпадений';return}
+ if(!filters.length||min>filters.length||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
  rules={filters,min,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
- el('form').inert=true;el('go').disabled=true;el('msg').textContent='Проверяем состав и онлайн…'
- el('msg').scrollIntoView({block:'start'});Native.load(el('nick').value.trim())
+ lock(true);el('msg').textContent='Проверяем состав и онлайн…'
+ el('msg').scrollIntoView({block:'start'});Native.load(el('kind').value,el('guild').value.trim())
 }
 function done(s){
- el('form').inert=false;el('go').disabled=false
+ lock(false);status()
  try{
  const g=JSON.parse(s);stamp=Date.now()
- const rows=select(g,rules,stamp/1000)
- el('msg').textContent=g.name+' · Подходят '+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
+ const selected=select(g,rules,stamp/1000)
+ const rows=clean?selected.slice(0,+el('max').value):selected
+ el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
  for(const row of rows){
  const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
  box.textContent=row.name;desc.textContent=row.hits.join(' • ')
  btn.textContent='Скопировать /g kick '+row.name
  btn.onclick=()=>{
  if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
- Native.copy(row.name,el("client").value.trim());btn.textContent='Скопировано · '+row.name;btn.disabled=true
+ if(copyRequest)return
+ copyRequest={row,btn,run:++generation,time:Date.now()}
+ btn.textContent='Проверяем повторно…';btn.disabled=true
+ Native.recheck(g.id,row.id,generation,0)
  }
- box.append(desc,btn);el('list').append(box)
+ box.append(desc);if(!clean)box.append(btn);el('list').append(box)
  }
  el('msg').scrollIntoView({block:'start'})
- }catch(e){el('msg').textContent='Не удалось проверить состав. Проверь ник, наличие гильдии и подключение.'}
+ if(clean&&rows.length){
+  const btn=document.createElement('button')
+  btn.id='confirm'
+  btn.textContent=el('dry').checked?'Подтвердить тест · '+rows.length:'Подтвердить чистку'
+  btn.onclick=()=>{
+   if(!el('dry').checked){el('msg').textContent='Нет подтверждения аккаунта, гильдии и источника сообщений. Команды заблокированы.';return}
+   begin(g.id,rows)
+  }
+  el('list').append(btn)
+ }
+ }catch(e){el('msg').textContent='Не удалось проверить состав. Проверь гильдию, подключение и лимит API.'}
+}
+function lock(b){
+ el('form').inert=b
+ for(const id of ['go','start','gear'])el(id).disabled=b
+}
+function begin(id,rows){
+ const run=++generation
+ const panel=el('overlay').checked
+ if(panel&&!Native.panel())return
+ lock(true);el('list').replaceChildren();el('run').hidden=false
+ el('msg').textContent=panel?'Вернись в игру через недавние приложения и нажми Старт':'Тест без отправки команд · ответы смоделированы'
+ queue=new ReviewQueue(rows,{guild:id,max:rows.length,delay:+el('delay').value,timeout:+el('timeout').value*1000},{
+  check(row,serial){Native.recheck(id,row.id,run,serial)},
+  show(phase,name,i,n,errors,log){
+   const line=phase+' · '+name+' '+i+'/'+n+' · исключено 0 · ошибок/пропусков '+errors
+   el('progress').textContent=line
+   el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
+   el('pause').disabled=phase==='Готово'
+   Native.report(line,[new Date().toLocaleString(), 'Тест · ID '+id,line,...log].join('\n'))
+  },
+  finish(){
+   lock(false);el('run').hidden=true
+   el('msg').textContent=el('progress').textContent
+   const log=document.createElement('pre');log.style.whiteSpace='pre-wrap'
+   log.textContent=queue.log.join('\n');el('list').append(log)
+   Native.finishRun();queue=null
+  }
+ })
+ if(panel)queue.show();else queue.start()
+}
+function checked(run,serial,data){
+ if(serial===0&&copyRequest?.run===run){
+  const {row,btn,time}=copyRequest
+  copyRequest=null
+  btn.textContent='Пропуск · обнови состав'
+  if(Date.now()-time>15000||document.hidden)return
+  try{
+   const fresh=select(JSON.parse(data),rules,Date.now()/1000)
+   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name)return
+   Native.copy(row.name,el('client').value.trim())
+   btn.textContent='Скопировано · '+row.name
+  }catch(e){btn.textContent='Ошибка API · обнови состав'}
+  return
+ }
+ if(!queue||generation!==run)return
+ try{
+  const g=JSON.parse(data)
+  queue.result(serial,select(g,rules,Date.now()/1000)[0])
+ }catch(e){queue.result(serial,null,'Ошибка API')}
 }
 </script></html>
