@@ -92,7 +92,8 @@ public class Main extends Activity {
   if(panel!=null){panel.close();panel=null;}
   if(pending!=null)pending.cancel(true);
  }
- private static final int PICK_LOG=104,OVERLAY=105,ACCESS=106;
+ private static final int PICK_LOG=104,OVERLAY=105,ACCESS=106,PICK_FOLDER=107;
+ private volatile boolean findingLog;
  private boolean overlayAllowed(){return android.provider.Settings.canDrawOverlays(this);}
  private void askOverlay(){
   try{
@@ -104,37 +105,72 @@ public class Main extends Activity {
   String value=getPreferences(0).getString("gameLog",null);
   return value==null?null:Uri.parse(value);
  }
- private void pickLog(){
-  Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-   .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-  // Hint for the system picker only. The game provider uses absolute paths as document IDs.
+ private String gameRoot(){
   String base=Build.VERSION.SDK_INT>=29?"Android/data/"+GAME+"/files":"games/Amethyst";
-  File logs=new File(android.os.Environment.getExternalStorageDirectory(),base+"/.minecraft/logs");
+  return new File(android.os.Environment.getExternalStorageDirectory(),base).getAbsolutePath();
+ }
+ private Uri logGrant(){
+  String stored=getPreferences(0).getString("logGrant",null);
+  return stored==null?gameLog():Uri.parse(stored);
+ }
+ private void pickLog(boolean folder){
+  if(findingLog)return;
+  Intent i=new Intent(folder?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
+  if(!folder)i.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+  i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
   i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-    DocumentsContract.buildDocumentUri(GameLog.AUTHORITY,logs.getAbsolutePath()));
+    DocumentsContract.buildDocumentUri(GameLog.AUTHORITY,gameRoot()+JournalPath.LOGS));
   i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-  try{startActivityForResult(i,PICK_LOG);}
-  catch(ActivityNotFoundException|SecurityException e){toast("Не удалось открыть выбор файла");}
+  try{startActivityForResult(i,folder?PICK_FOLDER:PICK_LOG);}
+  catch(ActivityNotFoundException|SecurityException e){logFeedback("Выбор недоступен. Попробуй ручной выбор файла.");}
+ }
+ private void logFeedback(String message){
+  js("logFeedback("+JSONObject.quote(message)+")");
  }
  protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
   if(request==OVERLAY||request==ACCESS){js("setupChanged()");return;}
-  if(request!=PICK_LOG||result!=RESULT_OK||data==null||data.getData()==null)return;
-  Uri uri=data.getData();
+  if(request!=PICK_FOLDER&&request!=PICK_LOG)return;
+  if(result!=RESULT_OK||data==null||data.getData()==null){logFeedback("Выбор отменён");return;}
+  Uri grant=data.getData();
+  if(!GameLog.AUTHORITY.equals(grant.getAuthority())||!"content".equals(grant.getScheme())){
+   logFeedback("Открой ☰ → VimeWorld. Выбранная папка или файл не из игры.");
+   return;
+  }
+  findingLog=true;
+  logFeedback("Проверяем журнал игры…");
+  work.execute(()->bindLog(grant,request==PICK_FOLDER));
+ }
+ private void bindLog(Uri grant,boolean folder){
+  ContentResolver resolver=getContentResolver();
+  String message="Журнал не найден. Зайди в MiniGames и повтори поиск или выбери файл вручную.";
   try{
-   if(!GameLog.AUTHORITY.equals(uri.getAuthority())||!"content".equals(uri.getScheme()))
-    throw new IOException();
-   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
-    if(c==null||!c.moveToFirst()||!"latest.log".equalsIgnoreCase(c.getString(0)))throw new IOException();
+   String selected=folder?DocumentsContract.getTreeDocumentId(grant):DocumentsContract.getDocumentId(grant);
+   String id=JournalPath.resolve(gameRoot(),selected,folder);
+   if(id==null){
+    message=folder?"Выбери папку VimeWorld, .minecraft или logs.":"Выбери оригинал .minecraft → logs → latest.log в VimeWorld.";
+    return;
    }
-   getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   Uri previous=gameLog();
-   getPreferences(0).edit().putString("gameLog",uri.toString()).apply();
-   if(previous!=null&&!uri.equals(previous))try{
-    getContentResolver().releasePersistableUriPermission(previous,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+   Uri file=folder?DocumentsContract.buildDocumentUriUsingTree(grant,id):grant;
+   // Only open the expected file via the user-authorized provider. Never scan unrelated directories.
+   try(android.os.ParcelFileDescriptor fd=resolver.openFileDescriptor(file,"r")){
+    if(fd==null||fd.getStatSize()<=0)return;
+   }
+   Uri previous=logGrant();
+   resolver.takePersistableUriPermission(grant,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+   getPreferences(0).edit().putString("gameLog",file.toString()).putString("logGrant",grant.toString()).apply();
+   if(previous!=null&&!grant.equals(previous))try{
+    resolver.releasePersistableUriPermission(previous,Intent.FLAG_GRANT_READ_URI_PERMISSION);
    }catch(SecurityException ignored){}
-   js("setupChanged()");toast("Журнал VimeWorld выбран");
-  }catch(Exception e){toast("Выбери latest.log в разделе VimeWorld → logs");}
+   message="Журнал найден и подключён";
+  }catch(SecurityException e){
+   message="Нет доступа к журналу. Попробуй выбрать файл вручную.";
+  }catch(IOException|RuntimeException ignored){
+   // A missing log must not replace the previous binding.
+  }finally{
+   findingLog=false;
+   logFeedback(message);
+  }
  }
  boolean available(){
   try{getPackageManager().getApplicationInfo(GAME,0);}
@@ -233,13 +269,14 @@ public class Main extends Activity {
    return !overlayAllowed();
   }
   @JavascriptInterface public void overlayPermission(){runOnUiThread(Main.this::askOverlay);}
-  @JavascriptInterface public void chooseLog(){runOnUiThread(Main.this::pickLog);}
+  @JavascriptInterface public void chooseLog(){runOnUiThread(()->pickLog(false));}
+  @JavascriptInterface public void findLog(){runOnUiThread(()->pickLog(true));}
   @JavascriptInterface public boolean chatConnected(){return Prompt.active!=null;}
   @JavascriptInterface public boolean panelAllowed(){return overlayAllowed();}
   @JavascriptInterface public boolean restrictedSettings(){return Build.VERSION.SDK_INT>=33;}
   @JavascriptInterface public boolean journalChosen(){
-   Uri uri=gameLog();
-   return uri!=null&&checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
+   Uri uri=logGrant();
+   return !findingLog&&uri!=null&&checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
      Intent.FLAG_GRANT_READ_URI_PERMISSION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
   }
   @JavascriptInterface public boolean panel(int guild,String approved,float x,float y,int delay,int timeout){

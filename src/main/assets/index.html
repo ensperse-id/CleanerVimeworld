@@ -61,9 +61,15 @@
 <button type=button id=overlayState onclick="permissionHelp('overlay')">Панель поверх игры</button>
 <button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
 <div id=setupLog>
-<p><b>latest.log</b> — журнал VimeWorld. По нему проверяем твой ник и ответ сервера после исключения. Без него автоочистка недоступна.</p>
-<small>Если откроются «Недавние», нажми ☰ слева вверху → VimeWorld → .minecraft → logs → latest.log.</small>
-<button type=button id=journalState onclick="Native.chooseLog()">Выбрать файл latest.log</button>
+<p><b>Журнал VimeWorld</b> нужен для проверки ника и ответов сервера.</p>
+<small id=folderHelp>Нажми «Найти журнал», затем «Использовать эту папку». Если открылся другой раздел, выбери ☰ → VimeWorld. Файл найдём сами.</small>
+<button type=button id=journalState onclick="Native.findLog()">Найти журнал</button>
+<small id=logFeedback role=status></small>
+<details id=manualLog>
+<summary>Выбрать файл вручную</summary>
+<small>Открой ☰ → VimeWorld → .minecraft → logs → latest.log. Если раздела VimeWorld нет, клиент не предоставил доступ к папке.</small>
+<button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать latest.log</button>
+</details>
 </div>
 <div id=setupCoords>
 <p>Центр кнопки чата в игре, в процентах от левого верхнего угла</p>
@@ -472,6 +478,10 @@ function permissionHelp(step){
  dialog.showModal()
  dialog.scrollTop=0
 }
+function logFeedback(text){
+ el('logFeedback').textContent=text
+ setupChanged()
+}
 function setupChanged(){
  const access=Native.chatConnected(),overlay=Native.panelAllowed()
  for(const [id,title,ok] of [['accessState','Управление чатом',access],['overlayState','Панель поверх игры',overlay]]){
@@ -482,7 +492,8 @@ function setupChanged(){
  const dialog=el('permissionHelp')
  if(dialog.open&&(dialog.dataset.step==='access'?access:overlay))dialog.close()
  const log=Native.journalChosen()
- el('journalState').textContent=log?'✓ latest.log · заменить файл':'Выбрать файл latest.log'
+ el('journalState').textContent=log?'✓ Журнал подключён · найти заново':'Найти журнал'
+ el('folderHelp').hidden=log
  const complete=[access,overlay,log,coordinatesReady()].filter(Boolean).length
  const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
  const ready=complete===4&&limits

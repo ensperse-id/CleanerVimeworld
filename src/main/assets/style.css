@@ -172,3 +172,8 @@ footer{text-align:center;margin-top:12px}
 #startError,#launchError{text-align:center;color:#ffd299;font-size:16px;font-weight:600}
 #startError[hidden],#launchError[hidden]{display:none}
 #setupHint{display:block;color:#a6dcff}
+
+#setupCard #folderHelp[hidden],#logFeedback:empty{display:none}
+#manualLog{margin-top:8px;font-size:14px}
+#manualLog summary{padding:9px 0;color:#a6dcff}
+#setupCard #logFeedback{color:#ffd69d}
