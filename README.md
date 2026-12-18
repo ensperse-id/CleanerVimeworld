@@ -1,4 +1,4 @@
-# VimeUtilities · Android 0.4.37
+# VimeUtilities · Android 0.4.38
 
 Продолжение Vime Cleaner с тем же идентификатором приложения `app.guild.helper`. Локальный WebView, Java, пиксельная заставка и клавиатура команд сохранены.
 

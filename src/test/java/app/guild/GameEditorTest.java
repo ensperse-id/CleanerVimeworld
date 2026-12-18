@@ -38,6 +38,16 @@ public class GameEditorTest {
    assertEquals(1,f.inserts);assertEquals(0,f.enters);
   }
  }
+ @Test public void paddingMayChangeDuringWait(){
+  for(String suffix:new String[]{"","/g kick Tia","/g kick Other"}){
+   Field f=new Field();f.value=ChatInput.PADDING;
+   GameEditor editor=new GameEditor();
+   assertEquals(ChatInput.Result.STAGED,editor.send(f,"/g kick Tia"));
+   f.value=suffix;
+   assertEquals(suffix.equals("/g kick Tia"),editor.submit());
+   assertFalse(editor.submit());
+  }
+ }
  @Test public void preserveDraft(){
   Field f=new Field();f.value="draft";
   assertEquals(ChatInput.Result.BLOCKED,new GameEditor().send(f,"/example"));

@@ -24,21 +24,32 @@ final class AndroidEditor {
   InputMethod.AccessibilityInputConnection connection=method.getCurrentInputConnection();
   if(connection==null)return ChatInput.Result.WAIT;
   return editor.send(new GameEditor.Port(){
+   private InputMethod.AccessibilityInputConnection active=connection;
+   private EditorInfo snapshot;
    public String read(){
-    SurroundingText text=connection.getSurroundingText(128,128,0);
+    snapshot=current(service);
+    active=method.getCurrentInputConnection();
+    if(active==null)return null;
+    SurroundingText text=active.getSurroundingText(128,128,0);
     if(text==null||text.getOffset()!=0)return null;
     String value=text.getText().toString();
     if(text.getSelectionStart()!=value.length()||text.getSelectionEnd()!=value.length()
       ||(!padded&&ChatInput.PADDING.equals(value)))return null;
     return value;
    }
-   public void insert(String value){connection.commitText(value,1,null);}
-   public boolean canSend(){return current(service)==info&&method.getCurrentInputStarted()&&valid.getAsBoolean();}
+   public void insert(String value){active.commitText(value,1,null);}
+   public boolean paddedField(){return padded;}
+   public boolean canSend(){
+    EditorInfo now=current(service);
+    return now!=null&&Main.GAME.equals(now.packageName)&&now.fieldId==info.fieldId
+      &&GuildKeys.plainText(now)&&method.getCurrentInputStarted()&&valid.getAsBoolean();
+   }
+   public boolean stable(){return current(service)==snapshot;}
    public void enter(){
-    if(padded)connection.performEditorAction(EditorInfo.IME_ACTION_DONE);
+    if(padded)active.performEditorAction(EditorInfo.IME_ACTION_DONE);
     else{
-     connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_ENTER));
-     connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
+     active.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_ENTER));
+     active.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
     }
    }
   },command);

@@ -274,7 +274,12 @@ final class GamePanel {
   stagedEditor=n;stagedCommand=command;
   waitForEnter(()->{
    AccessibilityNodeInfo field=editor(command);
-   return field!=null&&field.equals(n)&&field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+   if(field==null){input.failure="Поле чата недоступно или текст изменился";return false;}
+   if(!field.equals(n)&&!(ChatInput.FIELD.equals(n.getViewIdResourceName())&&ChatInput.FIELD.equals(field.getViewIdResourceName()))){
+    input.failure="Фокус перешёл в другое поле";return false;
+   }
+   input.failure="Android отклонил Enter";
+   return field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
   });
  }
  private void waitForEnter(java.util.function.BooleanSupplier submit){
@@ -284,9 +289,10 @@ final class GamePanel {
   timer.postDelayed(()->{
    if(closed)return;
    try{
-    if(!typing||!ready()||SystemClock.elapsedRealtime()>=deadline||!submit.getAsBoolean()){
-     abort("Проверь поле чата. Отправка отменена");return;
-    }
+    String step=pair.confirming()?"Подтверждение":"Кик";
+    if(!typing||!ready()){abort(step+" · Окно игры или сеть недоступны");return;}
+    if(SystemClock.elapsedRealtime()>=deadline){abort(step+" · Истекло время ввода");return;}
+    if(!submit.getAsBoolean()){abort(step+" · "+input.failure);return;}
     sent();
    }catch(RuntimeException e){abort("Android прервал ввод. Проверь чат");}
   },hold);
@@ -392,7 +398,7 @@ final class GamePanel {
   if(expected.isEmpty()){
    if(!ChatInput.empty(n.getText(),ChatInput.FIELD.equals(n.getViewIdResourceName()),
      n.getTextSelectionStart(),n.getTextSelectionEnd()))return null;
-  }else if(!expected.equals(String.valueOf(n.getText())))return null;
+  }else if(!ChatInput.matches(n.getText(),expected,ChatInput.FIELD.equals(n.getViewIdResourceName())))return null;
   return n;
  }
  private void enterDev(){
