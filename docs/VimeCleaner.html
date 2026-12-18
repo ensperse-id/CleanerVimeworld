@@ -178,7 +178,7 @@ footer{text-align:center;margin-top:12px}
 #manualLog{margin-top:8px;font-size:14px}
 #manualLog summary{padding:9px 0;color:#a6dcff}
 #setupCard #logFeedback{color:#ffd69d}
-#folderHelp code{display:block;color:#a6dcff;overflow-wrap:anywhere;user-select:text;font-size:13px}
+#manualLog code{display:block;color:#a6dcff;overflow-wrap:anywhere;user-select:text;font-size:13px}
 #setupCoords{margin-top:12px;border-top:1px solid #273655}
 </style>
 <header>
@@ -241,17 +241,16 @@ footer{text-align:center;margin-top:12px}
 <div id=setupLog>
 <p><b>Журнал VimeWorld</b> нужен для проверки ника и ответов сервера.</p>
 <div id=folderHelp>
-<small>Папка игры во внутренней памяти</small>
-<code>Android/data/<wbr>com.vimeworld.launcher/<wbr>files/</code>
-<small>После «Найти журнал» открой ☰ слева вверху → VimeWorld → «Использовать эту папку». Найдём latest.log внутри.</small>
-<small>Видишь название телефона и серую кнопку? Это корень памяти. Выбери VimeWorld в боковом меню. Создавать папку не нужно.</small>
+<small>Нажми «Найти журнал». Если сверху написано VimeWorld, нажми внизу «Использовать эту папку» и подтверди доступ.</small>
 </div>
 <button type=button id=journalState onclick="Native.findLog()">Найти журнал</button>
 <small id=logFeedback role=status></small>
 <details id=manualLog>
-<summary>Выбрать файл вручную</summary>
-<small>Открой ☰ → VimeWorld и выбери latest.log. Если раздела нет и здесь, подключить журнал этим способом нельзя.</small>
-<button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать latest.log</button>
+<summary>Открылась другая папка?</summary>
+<small>Нажми ☰ → VimeWorld. Папка игры во внутренней памяти</small>
+<code>Android/data/<wbr>com.vimeworld.launcher/<wbr>files/</code>
+<small>Для ручного выбора подойдёт latestlog.txt в папке VimeWorld или игровой latest.log.</small>
+<button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать файл вручную</button>
 </details>
 </div>
 <div id=setupCoords>

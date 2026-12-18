@@ -21,6 +21,13 @@ public class GameLogTest {
   log=new GameLog(new FileInputStream(file.toFile()));
  }
  @After public void cleanup()throws IOException{log.close();Files.delete(file);}
+ @Test public void chatBelongsToCurrentAccount()throws Exception{
+  assertTrue(log.hasChat());
+  append(PREFIX+"Setting user: Second\n");
+  try(GameLog next=new GameLog(new FileInputStream(file.toFile()))){assertFalse(next.hasChat());}
+  message("Новый чат");
+  try(GameLog next=new GameLog(new FileInputStream(file.toFile()))){assertTrue(next.hasChat());}
+ }
  @Test public void twoSeparateCommands()throws Exception{
   assertEquals("Owner",log.account);
   for(String nick:new String[]{"First","Second"}){

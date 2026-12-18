@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.*;
 
 final class JournalPath {
+ static final String CLIENT_LOG="/latestlog.txt";
  interface Children { List<Entry> list(String parent)throws IOException; }
  static final class Entry {
   final String id;
@@ -19,10 +20,10 @@ final class JournalPath {
   return true;
  }
  static boolean journal(String root,String id){
-  return inside(root,id)&&id.endsWith("/latest.log");
+  return inside(root,id)&&(id.equals(root+CLIENT_LOG)||id.endsWith("/latest.log"));
  }
  // Only list metadata in the granted subtree. Never pick an arbitrary match.
- static String find(String root,String selected,Children provider)throws IOException{
+ static String findStandard(String root,String selected,Children provider)throws IOException{
   if(!inside(root,selected))return null;
   ArrayDeque<String> folders=new ArrayDeque<>();
   folders.add(selected);
@@ -39,7 +40,7 @@ final class JournalPath {
      if(Arrays.asList("assets","libraries","resourcepacks","natives","runtime","screenshots","saves","cache").contains(name))continue;
      if(folders.size()>=128)throw new IOException("limit");
      folders.addLast(id);
-    }else if(journal(root,id)){
+    }else if(id.endsWith("/latest.log")){
      if(match!=null&&!match.equals(id))throw new IOException("multiple");
      match=id;
     }

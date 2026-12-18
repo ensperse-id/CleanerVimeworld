@@ -11,7 +11,8 @@ final class GameLog implements Closeable {
  private final FileInputStream stream;
  private final ByteArrayOutputStream partial=new ByteArrayOutputStream();
  String account;
- private boolean live;
+ private boolean live,chatSeen;
+ boolean hasChat(){return chatSeen;}
 
  GameLog(ContentResolver resolver,Uri uri)throws IOException{
   this(open(resolver,uri));
@@ -51,7 +52,9 @@ final class GameLog implements Closeable {
     String s=ChatReply.record(line);
     if(!live){
      String name=ChatReply.account(s);
-     if(name!=null)account=name;
+     if(name!=null){account=name;chatSeen=false;}
+     else if(ChatReply.sessionChange(s))chatSeen=false;
+     else if(account!=null&&s.startsWith("[CHAT] "))chatSeen=true;
      continue;
     }
     if(ChatReply.sessionChange(s))throw new IOException("session");

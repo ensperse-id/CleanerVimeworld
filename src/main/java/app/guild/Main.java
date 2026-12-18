@@ -141,27 +141,37 @@ public class Main extends Activity {
   logFeedback("Проверяем журнал игры…");
   work.execute(()->bindLog(grant,request==PICK_FOLDER));
  }
+ private boolean supportsChat(Uri file){
+  try(GameLog log=new GameLog(getContentResolver(),file)){
+   return log.hasChat();
+  }catch(IOException|RuntimeException unavailable){return false;}
+ }
  private void bindLog(Uri grant,boolean folder){
   ContentResolver resolver=getContentResolver();
   String message="Журнал не найден. Зайди в MiniGames и повтори поиск или выбери файл вручную.";
   try{
    String selected=folder?DocumentsContract.getTreeDocumentId(grant):DocumentsContract.getDocumentId(grant);
-   String id=folder?JournalPath.find(gameRoot(),selected,parent->{
-    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(grant,parent);
-    java.util.List<JournalPath.Entry> entries=new java.util.ArrayList<>();
-    try(android.database.Cursor c=resolver.query(children,new String[]{
-      DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null)){
-     if(c==null)throw new IOException();
-     while(c.moveToNext())entries.add(new JournalPath.Entry(c.getString(0),
-       DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(1))));
-    }
-    return entries;
-   }):selected;
-   if(!JournalPath.journal(gameRoot(),id))return;
-   Uri file=folder?DocumentsContract.buildDocumentUriUsingTree(grant,id):grant;
-   // Only open the expected file via the user-authorized provider. Never scan unrelated directories.
-   try(android.os.ParcelFileDescriptor fd=resolver.openFileDescriptor(file,"r")){
-    if(fd==null||fd.getStatSize()<=0)return;
+   Uri file=null;
+   if(folder&&gameRoot().equals(selected)){
+    Uri client=DocumentsContract.buildDocumentUriUsingTree(grant,selected+JournalPath.CLIENT_LOG);
+    if(supportsChat(client))file=client;
+   }
+   if(file==null){
+    String id=folder?JournalPath.findStandard(gameRoot(),selected,parent->{
+     Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(grant,parent);
+     java.util.List<JournalPath.Entry> entries=new java.util.ArrayList<>();
+     try(android.database.Cursor c=resolver.query(children,new String[]{
+       DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null)){
+      if(c==null)throw new IOException();
+      while(c.moveToNext())entries.add(new JournalPath.Entry(c.getString(0),
+        DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(1))));
+     }
+     return entries;
+    }):selected;
+    message="Не удалось распознать ник и чат. Дождись сообщений в MiniGames и повтори поиск.";
+    if(!JournalPath.journal(gameRoot(),id))return;
+    file=folder?DocumentsContract.buildDocumentUriUsingTree(grant,id):grant;
+    if(!supportsChat(file))return;
    }
    Uri previous=logGrant();
    resolver.takePersistableUriPermission(grant,Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -169,7 +179,7 @@ public class Main extends Activity {
    if(previous!=null&&!grant.equals(previous))try{
     resolver.releasePersistableUriPermission(previous,Intent.FLAG_GRANT_READ_URI_PERMISSION);
    }catch(SecurityException ignored){}
-   message="Журнал найден и подключён";
+   message="Журнал подключён · "+new File(DocumentsContract.getDocumentId(file)).getName();
   }catch(SecurityException e){
    message="Нет доступа к журналу. Попробуй выбрать файл вручную.";
   }catch(IOException|RuntimeException error){

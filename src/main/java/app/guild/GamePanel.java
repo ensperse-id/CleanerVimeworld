@@ -184,7 +184,7 @@ final class GamePanel {
     });
    }catch(Exception e){
     host.runOnUiThread(()->abort("account".equals(e.getMessage())?
-      "Не найден аккаунт в latest.log":"Журнал недоступен. Выбери актуальный latest.log"));
+      "Не найден аккаунт в журнале":"Журнал недоступен. Повтори поиск журнала"));
    }
   });
  }
