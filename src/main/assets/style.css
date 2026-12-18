@@ -141,3 +141,12 @@ footer{text-align:center;margin-top:12px}
 #botDialog p{line-height:1.5}
 .botBadge,.noSkin{display:inline-block;margin:5px 0 0 6px;padding:3px 8px;border-radius:8px;font-size:12px;color:#ffd192;background:#422f26}
 .noSkin{color:#c1cce0;background:#243550}
+
+#permissionHelp{padding:20px;max-width:390px}
+#permissionHelp p{line-height:1.45}
+#permissionSteps{padding:12px 12px 12px 34px;border-radius:14px;background:#142b4b}
+#permissionSteps li{padding:5px 0}
+#permissionSteps li::marker{font-weight:bold;color:#91d6ff}
+#restrictedHelp summary{cursor:pointer;color:#a6d9ff;padding:12px 0;font-weight:bold}
+#restrictedHelp p{font-size:14px}
+#openSettings{background:#236cdf}

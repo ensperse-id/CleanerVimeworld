@@ -56,3 +56,26 @@ function select(g,r,now,planSkins=false){
  return rows
 }
 if(typeof module!=='undefined')module.exports=select
+
+// Preview only. The final per-player API recheck fetches the skin independently.
+class SkinCache {
+ constructor(){this.entries=new Map()}
+ split(rows,now){
+  const cached=[],pending=[]
+  for(const [id,item] of this.entries){
+   if(now>=item.until||now<item.time)this.entries.delete(id)
+  }
+  for(const row of rows){
+   const item=this.entries.get(row.id)
+   if(item&&item.name===row.name)cached.push([row,item.skin])
+   else pending.push(row)
+  }
+  return {cached,pending}
+ }
+ put(row,skin,now){
+  if(!standardSkin(skin)&&skin!=='custom')return
+  this.entries.set(row.id,{name:row.name,skin,time:now,until:now+600000})
+  if(this.entries.size>2048)this.entries.delete(this.entries.keys().next().value)
+ }
+}
+if(typeof module!=='undefined')module.exports.SkinCache=SkinCache

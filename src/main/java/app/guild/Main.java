@@ -68,6 +68,7 @@ public class Main extends Activity {
  }
  public void onResume(){
   super.onResume();
+  js("if(typeof setupChanged==='function')setupChanged()");
   if(notice!=null){toast(notice);notice=null;}
   if(link!=null){
    String page=link;link=null;
@@ -187,6 +188,16 @@ public class Main extends Activity {
  public class Bridge {
   @JavascriptInterface public String settings(){return getPreferences(0).getString("rules","{}");}
   @JavascriptInterface public void save(String s){getPreferences(0).edit().putString("rules",s).apply();}
+  @JavascriptInterface public void appInfo(){
+   runOnUiThread(()->{
+    try{
+     startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+      Uri.parse("package:"+getPackageName())));
+    }catch(android.content.ActivityNotFoundException | SecurityException unavailable){
+     toast("Открой Настройки → Приложения → VimeUtilities");
+    }
+   });
+  }
   @JavascriptInterface public void access(){runOnUiThread(()->startActivityForResult(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),ACCESS));}
   @JavascriptInterface public void keyboard(){runOnUiThread(()->startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));}
   @JavascriptInterface public void reset(){runOnUiThread(GuildKeys::clear);}
@@ -206,6 +217,12 @@ public class Main extends Activity {
     return GamePanel.visible(service)?"visible":"notVisible";
    }catch(android.content.pm.PackageManager.NameNotFoundException e){return "missing";}
    catch(RuntimeException e){return "unknown";}
+  }
+  @JavascriptInterface public boolean showOverlayIntro(){
+   SharedPreferences prefs=getPreferences(0);
+   if(prefs.getBoolean("overlayIntroSeen",false))return false;
+   prefs.edit().putBoolean("overlayIntroSeen",true).apply();
+   return !overlayAllowed();
   }
   @JavascriptInterface public void overlayPermission(){runOnUiThread(Main.this::askOverlay);}
   @JavascriptInterface public void chooseLog(){runOnUiThread(Main.this::pickLog);}

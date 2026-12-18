@@ -5,7 +5,7 @@ function demo(){
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  setup:()=> 'preview',overlayPermission:help,chooseLog:help,kick:help,
+  showOverlayIntro:()=>false,setup:()=> 'preview',appInfo:help,overlayPermission:help,chooseLog:help,kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   scanSkins(batch,json){

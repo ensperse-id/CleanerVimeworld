@@ -51,6 +51,20 @@
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
+<dialog id=permissionHelp aria-labelledby=permissionTitle>
+<h2 id=permissionTitle></h2>
+<p id=permissionReason></p>
+<ol id=permissionSteps></ol>
+<details id=restrictedHelp hidden>
+<summary>Служба серая или доступ запрещён?</summary>
+<p>Только если служба серая, открой карточку VimeUtilities и нажми ⋮ → «Разрешить ограниченные настройки» («Дозволити налаштування з обмеженнями»). Делай это только если доверяешь APK.</p>
+<p>Вернись сюда и открой специальные возможности. Если пункта нет, выбери «Як надати доступ» в системном предупреждении.</p>
+<button type=button id=appInfo>Открыть карточку VimeUtilities</button>
+</details>
+<small>Для просмотра состава и проверки скинов этот доступ не нужен.</small>
+<button type=button id=openSettings>Открыть настройки Android</button>
+<button type=button id=later>Позже</button>
+</dialog>
 <dialog id=botDialog aria-labelledby=botTitle>
 <h2 id=botTitle>Как проверяем ботов</h2>
 <p>Сравниваем лицо, одежду и ноги на скине с классическими скинами Алекс и Стива. Совпадение отмечаем плашкой «Вероятно бот». Такой скин бывает и у обычных игроков.</p>
@@ -80,7 +94,7 @@
 <button onclick="Native.remove()">Удалить токен</button>
 <small>Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
 <details open><summary>Автоматизация</summary>
-<button type=button onclick="Native.overlayPermission()">Поверх других приложений</button>
+<button type=button onclick="permissionHelp('overlay')">Поверх других приложений</button>
 <button type=button onclick="Native.chooseLog()">Выбрать latest.log</button>
 <small>В разделе VimeWorld открой папку logs. Журнал нужен для проверки аккаунта и новых ответов чата. Читается на устройстве без копирования.</small>
 <label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
@@ -95,7 +109,7 @@
 <h2>Клавиатура команд</h2>
 <small>Если игра не даёт доступ к полю ввода, выбери клавиатуру «Гильдия · команды» в игровом чате.</small>
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
-<button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
+<button type=button onclick="permissionHelp('access')">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
 <footer><a id=developer href="https://t.me/enspers" aria-label="Разработчик: esnperse. Открыть в Telegram">Разработчик: <span>esnperse</span></a></footer>
 <script src=sky.js></script>
 <script src=queue.js></script><script src=rules.js></script><script>
@@ -173,23 +187,30 @@ document.addEventListener('click',e=>{
  }
 },true)
 let rules,clean,queue,generation=0
+const skinCache=new SkinCache()
 let skinBatch=0,skinCallback
 function cancelSkins(){
  if(!skinCallback)return
  skinCallback=null
  Native.scanSkins(++skinBatch,'[]')
 }
-function scanSkins(rows,onResult,onFinish){
+function scanSkins(rows,onResult,onFinish,onProgress){
  cancelSkins()
- if(!rows.length){onFinish();return}
+ const {cached,pending}=skinCache.split(rows,Date.now())
+ for(const [row,skin] of cached)onResult(row,skin)
+ if(!pending.length){onFinish();return}
  const completed=new Set()
+ onProgress?.(0,pending.length)
  skinCallback=(index,skin)=>{
-  if(!rows[index]||completed.has(index))return
+  const row=pending[index]
+  if(!row||completed.has(index))return
   completed.add(index)
-  onResult(rows[index],skin,completed.size)
-  if(completed.size===rows.length){skinCallback=null;onFinish()}
+  skinCache.put(row,skin,Date.now())
+  onResult(row,skin)
+  onProgress?.(completed.size,pending.length)
+  if(completed.size===pending.length){skinCallback=null;onFinish()}
  }
- Native.scanSkins(++skinBatch,JSON.stringify(rows.map(row=>row.name)))
+ Native.scanSkins(++skinBatch,JSON.stringify(pending.map(row=>row.name)))
 }
 function skinResult(batch,index,skin){
  if(batch===skinBatch&&skinCallback)skinCallback(index,skin)
@@ -240,15 +261,15 @@ el('form').onsubmit=e=>{
   const state=Native.gameState()
   const warning={
    missing:'Клиент VimeWorld не найден или отключён.',
-   noService:'Служба специальных возможностей выключена. Проверить окно игры не удалось.',
+   noService:'Для автоочистки обязательно включи службу «Гильдия · проверка запроса» в специальных возможностях. Без неё приложение не сможет открыть чат и отправить команды.',
    notVisible:'Окно VimeWorld не видно. Игра может быть в фоне.',
    visible:''
   }[state]??'Не удалось проверить окно VimeWorld.'
   el('gameWarning').hidden=!warning
-  el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
+  el('gameWarning').textContent=warning+(state==='noService'?'':' Откройте VimeWorld и зайдите на сервер MiniGames.')
   el('startGuild').textContent='Гильдия · '+el('guild').value.trim()+
    (el('bots').checked?' · Учитываем стандартные скины Алекс и Стива':'')
-  el('startInfo').textContent='Сначала проверь очередь. После «Запуск» появится панель. Нажатие «Старт» в игре начнёт исключать игроков. Отменить исключение нельзя.'
+  el('startInfo').textContent='Сначала проверь очередь. После настройки доступа нажми «Запуск», чтобы открыть панель. Нажатие «Старт» в игре начнёт исключать игроков. Отменить исключение нельзя.'
   el('reviewQueue').onclick=()=>{
    if(!startDialog.open)return
    startDialog.close()
@@ -283,7 +304,7 @@ function playerCard(row){
  badge.className='donationBadge'
  badge.textContent=row.donation.split('+').map(k=>donations[k]).join(' + ')
  box.append(badge)
- skinBadge(box,row.skin||row.displaySkin)
+ skinBadge(box,row.skin)
  desc.textContent=row.hits.join(' • ')
  box.append(desc)
  return box
@@ -310,8 +331,7 @@ function playerList(rows,preview){
   const visible=matches.slice(start,end)
   const boxes=new Map(visible.map(row=>[row,playerCard(row)]))
   cards.replaceChildren(...boxes.values())
-  if(!rules.bots)scanSkins(visible.filter(row=>!row.displaySkin),(row,skin)=>{
-   row.displaySkin=skin
+  if(!rules.bots)scanSkins(visible,(row,skin)=>{
    skinBadge(boxes.get(row),skin)
   },()=>{})
  }
@@ -342,14 +362,14 @@ function done(s){
   const stop=document.createElement('button')
   stop.textContent='Остановить проверку'
   stop.onclick=()=>{cancelSkins();lock(false);stop.remove();el('msg').textContent='Проверка остановлена'}
-  el('list').append(stop)
   let missing=0
-  el('msg').textContent='Проверяем скины · 0/'+scan.length
-  scanSkins(scan,(row,skin,n)=>{
+  scanSkins(scan,(row,skin)=>{
    if(skin==='unknown')missing++
    g.live[row.id].skin=skin
-   el('msg').textContent='Проверяем скины · '+n+'/'+scan.length
-  },()=>{stop.remove();showRoster(g,missing)})
+  },()=>{stop.remove();showRoster(g,missing)},(n,total)=>{
+   if(!n)el('list').append(stop)
+   el('msg').textContent='Проверяем скины · '+n+'/'+total
+  })
  }catch(e){lock(false);el('msg').textContent='Не удалось проверить состав. Проверь гильдию, подключение и лимит API.'}
 }
 function showRoster(g,missing){
@@ -370,8 +390,7 @@ function showRoster(g,missing){
   setupChanged()
   btn.onclick=()=>{
    const step=Native.setup()
-   if(step==='overlay'){Native.overlayPermission();return}
-   if(step==='access'){Native.access();return}
+   if(step==='overlay'||step==='access'){permissionHelp(step);return}
    if(step==='log'){Native.chooseLog();return}
    if(!el('x').value||!el('y').value){
     optionsOpen()
@@ -384,11 +403,45 @@ function showRoster(g,missing){
   el('list').append(btn)
  }
 }
+function permissionHelp(step){
+ const access=step==='access'
+ const dialog=el('permissionHelp')
+ el('permissionTitle').textContent=access?'Обязательно для автоочистки':'Панель поверх игры'
+ el('permissionReason').textContent=access?
+  'Включи службу «Гильдия · проверка запроса». Без неё запуск невозможен. Служба может читать экран и выполнять нажатия, чтобы открыть чат и отправить команды.':
+  'Разреши VimeUtilities показывать кнопки «Старт» и «Стоп» поверх VimeWorld.'
+ const steps=access?[
+  'Нажми «Открыть настройки Android» и выбери «Завантажені додатки» или «Установленные приложения».',
+  'Выбери «Гильдия · проверка запроса».',
+  'Включи «Использовать службу» и нажми «Разрешить».',
+  'Вернись в VimeUtilities.'
+ ]:[
+  'Если Android откроет список, выбери VimeUtilities.',
+  'Включи «Показывать поверх других приложений».',
+  'Вернись в VimeUtilities.'
+ ]
+ el('permissionSteps').replaceChildren(...steps.map(text=>{
+  const item=document.createElement('li')
+  item.textContent=text
+  return item
+ }))
+ el('restrictedHelp').hidden=!access
+ el('restrictedHelp').open=access
+ el('appInfo').onclick=()=>Native.appInfo()
+ el('openSettings').onclick=()=>{
+  dialog.close()
+  if(access)Native.access()
+  else Native.overlayPermission()
+ }
+ el('later').onclick=()=>dialog.close()
+ dialog.showModal()
+ dialog.scrollTop=0
+}
 function setupChanged(){
  if(!el('setupHint'))return
  el('setupHint').textContent=({
   overlay:'Для панели разреши показ поверх других приложений. После выдачи разрешения вернись и нажми «Запуск».',
-  access:'Включи службу «Гильдия · проверка запроса», затем вернись сюда.',
+  access:'Для автоочистки обязательно включи «Гильдия · проверка запроса» в специальных возможностях. Нажми «Запуск» для пошаговой инструкции.',
   log:'Выбери в VimeWorld файл logs/latest.log для локальной проверки аккаунта и ответов сервера.'
  })[Native.setup()]||(!el('x').value||!el('y').value?'Укажи X и Y кнопки чата в настройках.':'В игре проверь аккаунт, гильдию и сервер MiniGames. Закрой чат и не выполняй других действий во время чистки.')
 }
@@ -438,4 +491,5 @@ function checked(run,serial,data){
   queue.result(serial,select(g,rules,Date.now()/1000)[0])
  }catch(e){queue.result(serial,null,'Ошибка API')}
 }
+if(Native.showOverlayIntro())permissionHelp('overlay')
 </script></html>
