@@ -1,0 +1,94 @@
+<!doctype html><html lang=ru><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Vime Cleaner</title>
+<link rel=stylesheet href=style.css>
+<header>
+<canvas width=216 height=92 role=img aria-label="Vime Cleaner"></canvas>
+<button id=gear aria-label="Настройки" onclick="el('options').showModal()"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx=9 cy=7 r=2.5 /><circle cx=15 cy=17 r=2.5 /></svg></button>
+</header>
+<main><form id=form>
+<label id=player><svg viewBox="0 0 24 24"><circle cx=12 cy=7 r=4 /><path d="M4 21v-3q0-5 8-5t8 5v3"/></svg>
+<input id=nick required placeholder="Твой ник в VimeWorld" aria-label="Игровой ник" maxlength=32 autocomplete=off autocapitalize=none spellcheck=false></label>
+<div class=title><h2>Условия чистки</h2>
+<select id=mode aria-label="Сочетание условий"><option value="Все включённые условия">Все сразу</option><option value="Хотя бы одно">Любое</option><option value="Минимум из включённых">Минимум N</option></select></div>
+<label id=count>Минимум совпадений<input id=num type=number min=1 max=6 value=2></label>
+<section id=filters></section>
+<details><summary><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Исключения</summary>
+<input id=keep aria-label="Исключения" placeholder="Ники через запятую">
+<small>Пропускаем тебя, игроков онлайн, участников с особыми ролями или неполными данными.</small></details>
+<button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
+<small style="text-align:center">Проверка никого не исключает</small></form>
+<div id=msg role=status></div><div id=list></div>
+<dialog id=options><h2>Клавиатура команд</h2><small>Клавиатура показывает имя пакета текущего приложения. Введи здесь точное имя пакета игры, чтобы разрешить вставку команды. После вставки кика на 30 секунд доступна кнопка /g confirm. Используй её только при новом запросе сервера для этого игрока. Оставь пустым для обычного копирования.</small>
+<input id=client placeholder="Имя пакета VimeWorld">
+<button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
+<p>Автовставка · Android 11+</p>
+<small>По желанию включи «Гильдия · проверка запроса». Служба получает снимок всего экрана при открытии клавиатуры команд в разрешённой игре с активным заданием. Снимки обрабатываются в памяти устройства. Дождись «Готово» до вставки кика. После отправки снова открой чат с этой клавиатурой. Если распознан запрос, появится текст /g confirm. Проверь, что запрос относится к нужному игроку, перед отправкой.</small>
+<button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="savePrefs();el('options').close()">Сохранить</button></p></dialog></main>
+<script src=sky.js></script>
+<script src=rules.js></script><script>
+const el=id=>document.getElementById(id)
+const fields=['Дней без игры ≥','Вклад опыта <','Вклад коинов <','Уровень <','Дней в гильдии ≥','Часов в игре <']
+const icons=[
+ ['#70caff','M12 7v5l3 2 M12 2a10 10 0 1 0 .01 0'],
+ ['#b19aff','M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'],
+ ['#ffc553','M12 2a10 10 0 1 0 .01 0 M12 7l4 5-4 5-4-5z'],
+ ['#ff86af','M4 12l8-7 8 7M4 19l8-7 8 7'],
+ ['#6ce0ca','M3 5h18v16H3zM7 3v5m10-5v5M3 11h18M8 16h3'],
+ ['#81aaff','M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5']
+]
+fields.forEach((s,i)=>{
+ const [tone,path]=icons[i]
+ el('filters').insertAdjacentHTML('beforeend',`
+ <div class="row" style="--tone:${tone}">
+ <label for="c${i}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg>${s}</label>
+ <input type=number required min=1 aria-label="Порог · ${s}" id=v${i} value=${[14,1000,500,10,7,10][i]}>
+ <input type=checkbox role=switch id=c${i} ${i?'':'checked'}></div>`)
+})
+const controls=[...document.querySelectorAll('input,select')]
+const prefs=JSON.parse(Native.settings())
+controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
+let rules,stamp
+function savePrefs(){
+ const data={}
+ controls.forEach(x=>{data[x.id]=x.type==='checkbox'?x.checked:x.value})
+ Native.save(JSON.stringify(data))
+}
+function change(){Native.reset();
+ el('list').replaceChildren();el('msg').textContent=''
+ fields.forEach((s,i)=>el('v'+i).disabled=!el('c'+i).checked)
+ el('count').style.display=el('mode').selectedIndex===2?'flex':'none'
+ el('num').disabled=el('mode').selectedIndex!==2
+}
+change();el('form').oninput=change
+el('form').onsubmit=e=>{
+ e.preventDefault();change()
+ const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
+ const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
+ if(!filters.length||min>filters.length||!el('nick').value.trim()){el('msg').textContent='Проверь ник, условия и число совпадений';return}
+ rules={filters,min,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
+ savePrefs()
+ el('form').inert=true;el('go').disabled=true;el('msg').textContent='Проверяем состав и онлайн…'
+ el('msg').scrollIntoView({block:'start'});Native.load(el('nick').value.trim())
+}
+function done(s){
+ el('form').inert=false;el('go').disabled=false
+ try{
+ const g=JSON.parse(s);stamp=Date.now()
+ const rows=select(g,rules,stamp/1000)
+ el('msg').textContent=g.name+' · Подходят '+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
+ for(const row of rows){
+ const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
+ box.textContent=row.name;desc.textContent=row.hits.join(' • ')
+ btn.textContent='Скопировать /g kick '+row.name
+ btn.onclick=()=>{
+ if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
+ Native.copy(row.name,el("client").value.trim());btn.textContent='Скопировано · '+row.name;btn.disabled=true
+ }
+ box.append(desc,btn);el('list').append(box)
+ }
+ el('msg').scrollIntoView({block:'start'})
+ }catch(e){el('msg').textContent='Не удалось проверить состав. Проверь ник, наличие гильдии и подключение.'}
+}
+</script></html>

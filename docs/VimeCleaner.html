@@ -1,0 +1,224 @@
+<!doctype html><html lang=ru><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Vime Cleaner</title>
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#030713;color-scheme:dark}
+body{max-width:530px;margin:auto;font:15px/1.35 system-ui,sans-serif;color:#f5f8ff;background:linear-gradient(#09234c,#040918 360px,#030713);min-height:100vh;padding-bottom:28px}
+header{position:relative;overflow:hidden}
+canvas{width:100%;display:block;image-rendering:pixelated;mask-image:linear-gradient(black 66%,transparent 100%);-webkit-mask-image:linear-gradient(black 66%,transparent 100%)}
+button,select,input{font:inherit;color:inherit;border:none;min-width:0}
+button,select,summary{cursor:pointer}
+button{background:#1a3054;font-weight:600;border-radius:15px;min-height:46px;padding:10px}
+button:active{filter:brightness(1.28)}
+button:disabled{opacity:.6}
+svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;vertical-align:middle}
+#gear{position:absolute;right:14px;top:12px;border-radius:50%;width:44px;min-height:44px;background:#08193499;border:1px solid #ffffff26}
+main{margin:-12% 4.5% 0;position:relative}
+#player,section,details,article{background:#0e192e;border:1px solid #273655;border-radius:19px;overflow:hidden}
+#player{display:flex;align-items:center;gap:12px;background:#101d36f7;padding:0 15px;color:#84caff;border-color:#416093}
+input{background:#1c2b45;padding:11px;border-radius:11px;font-size:16px;min-height:43px}
+input::placeholder{color:#a6bbd9}
+#nick{width:100%;height:56px;padding:0;background:transparent;color:white}
+h2{font-size:20px;letter-spacing:-.4px;margin:0}
+.title{display:flex;justify-content:space-between;align-items:center;margin:22px 0 12px}
+select{background:#142442;color:#91ccff;padding:8px;border-radius:10px;font-size:14px}
+.row,#count{display:flex;align-items:center;gap:10px;min-height:59px;margin:0 13px;border-bottom:1px solid #21304a}
+.row:last-child{border:0}
+.row label{display:flex;align-items:center;flex:1;gap:10px;min-height:54px;font-size:14px}
+.row svg{color:var(--tone);width:21px;flex-shrink:0}
+#count{margin:0 0 12px;border:0}
+input[type=number]{margin-left:auto;appearance:textfield;width:66px;padding:6px 2px;text-align:center;font-size:15px;font-weight:600}
+input:disabled{background:transparent;color:#8292af;opacity:1}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:43px;height:26px;min-height:0;border-radius:30px;padding:3px;background:#344461;margin:0}
+input[type=checkbox]:before{display:block;content:"";background:white;border-radius:50%;height:20px;width:20px;transition:transform .18s}
+input:checked{background:#3188ff}input:checked:before{transform:translateX(17px)}
+details{margin:14px 0;padding:0 14px}
+summary{padding:15px 0;list-style:none}summary::-webkit-details-marker{display:none}
+summary svg{color:#75c8ff;margin-right:10px}
+summary:after{content:'＋';float:right;color:#abc7f1}details[open] summary:after{content:'−'}
+#keep,#client,button:not(#gear){width:100%}
+small{display:block;color:#a8bbd8;font-size:13px;margin:9px 0 14px}
+#go{min-height:55px;background:linear-gradient(110deg,#3165ed,#209af1);font-size:17px;box-shadow:inset 0 1px #ffffff4a,0 6px 20px #0943bf38}
+#go svg{margin-right:9px}
+dialog{background:#0d1a30;border:1px solid #365174;border-radius:24px;color:white;width:94%;max-width:460px;padding:20px}
+dialog::backdrop{background:#01050acf}
+#msg:not(:empty),article{padding:15px;margin:12px 0;background:#11203a;border-radius:16px}
+#msg{scroll-margin-top:15px}
+@media(max-width:355px){.row{gap:6px;margin:0 9px}.row label{font-size:13px;gap:6px}input[type=number]{width:54px}}
+</style>
+<header>
+<canvas width=216 height=92 role=img aria-label="Vime Cleaner"></canvas>
+<button id=gear aria-label="Настройки" onclick="el('options').showModal()"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx=9 cy=7 r=2.5 /><circle cx=15 cy=17 r=2.5 /></svg></button>
+</header>
+<main><form id=form>
+<label id=player><svg viewBox="0 0 24 24"><circle cx=12 cy=7 r=4 /><path d="M4 21v-3q0-5 8-5t8 5v3"/></svg>
+<input id=nick required placeholder="Твой ник в VimeWorld" aria-label="Игровой ник" maxlength=32 autocomplete=off autocapitalize=none spellcheck=false></label>
+<div class=title><h2>Условия чистки</h2>
+<select id=mode aria-label="Сочетание условий"><option value="Все включённые условия">Все сразу</option><option value="Хотя бы одно">Любое</option><option value="Минимум из включённых">Минимум N</option></select></div>
+<label id=count>Минимум совпадений<input id=num type=number min=1 max=6 value=2></label>
+<section id=filters></section>
+<details><summary><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Исключения</summary>
+<input id=keep aria-label="Исключения" placeholder="Ники через запятую">
+<small>Пропускаем тебя, игроков онлайн, участников с особыми ролями или неполными данными.</small></details>
+<button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
+<small style="text-align:center">Демо · Вымышленные игроки</small></form>
+<div id=msg role=status></div><div id=list></div>
+<dialog id=options><h2>Клавиатура команд</h2><small>Клавиатура показывает имя пакета текущего приложения. Введи здесь точное имя пакета игры, чтобы разрешить вставку команды. После вставки кика на 30 секунд доступна кнопка /g confirm. Используй её только при новом запросе сервера для этого игрока. Оставь пустым для обычного копирования.</small>
+<input id=client placeholder="Имя пакета VimeWorld">
+<button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
+<p>Автовставка · Android 11+</p>
+<small>По желанию включи «Гильдия · проверка запроса». Служба получает снимок всего экрана при открытии клавиатуры команд в разрешённой игре с активным заданием. Снимки обрабатываются в памяти устройства. Дождись «Готово» до вставки кика. После отправки снова открой чат с этой клавиатурой. Если распознан запрос, появится текст /g confirm. Проверь, что запрос относится к нужному игроку, перед отправкой.</small>
+<button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="savePrefs();el('options').close()">Сохранить</button></p></dialog></main>
+<script>(function demo(){
+ const help=()=>alert('Эта настройка доступна на Android')
+ window.Native={
+  settings:()=>JSON.stringify({nick:'Player'}),reset(){},save(){},keyboard:help,access:help,
+  copy(name){alert('Пример команды /g kick '+name)},
+  load(){
+   const g={id:7,self:1,name:'Демо',live:{},members:[]}
+   const now=Math.floor(Date.now()/1000)
+   ;['Player','SnowPeak','RiverFox','Storm','Crystal'].forEach((username,i)=>{
+    const p={id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0][i]*86400,level:i*4+2,playedSeconds:i*14000}
+    g.live[p.id]=p
+    g.members.push({user:p,status:i?'MEMBER':'LEADER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
+   })
+   done(JSON.stringify(g))
+  }
+ }
+})();// Tiny pixel landscape. All artwork is local and deterministic.
+function landscape(){
+ const ctx=document.querySelector('canvas').getContext('2d')
+ let seed=317
+ function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)}
+ let glow=ctx.createRadialGradient(106,65,0,106,65,114)
+ ;['#ffd4c1','#fa89bd','#8861d7','#3452ac','#132d66','#081736'].forEach((c,i)=>glow.addColorStop(i/5,c))
+ rect(0,0,216,92,glow)
+ for(let i=0;i<122;i++){
+  let x=rand()*216,y=rand()*48
+  rect(x,y,1,1,'#d7fbffbb')
+  if(i%13===0){rect(x-1,y,3,1,'#b2ebff99');rect(x,y-1,1,3,'#b2ebff99')}
+ }
+ for(let i=0;i<33;i++)rect(rand()*216,44+rand()*22,3+Math.floor(rand()*25),1,'#ffb9dc55')
+ for(let layer=0;layer<3;layer++){
+  for(let x=0;x<216;x+=2){
+   let h=Math.floor((Math.abs(x-108)*.28+7*Math.sin(x*.12+layer*4)+rand()*3)/2)*2
+   let y=66+layer*7-h
+   rect(x,y,2,92-y,['#5f4d9c','#292c67','#101d42'][layer])
+   if(layer===0)rect(x,y,2,1,'#ffa7dd99')
+   if(layer===2&&rand()<.27){
+    let k=4+Math.floor(rand()*10)
+    for(let j=0;j<k;j++){let w=Math.floor(j/4);rect(x-w,y-k+j,w*2+1,2,'#101d42')}
+   }
+  }
+ }
+ for(let [x,y] of [[26,29],[43,41],[173,35],[190,23]]){
+  rect(x,y,8,42,'#111e48');rect(x+6,y,2,34,'#354684')
+  for(let j=0;j<3;j++)rect(x-1+j*4,y-3,2,4,'#101941')
+  for(let j=0;j<3;j++)rect(x+3,y+4+7*j,1,3,'#ffbf91')
+  rect(x+3,y-12,1,12,'#15224a');rect(x+4,y-12,7,4,'#ff549c');rect(x+10,y-11,3,4,'#da447e')
+ }
+ const cube=['...aaaaaaa...','..abbbbbbbc..','.abdddddddce.','abdddddddceef','aaaaaaaaaaeff','aggggggggheff','agiiiiiiiheff','agijjjjjiheff','agijjjjjiheff','agiiiiiiihef.','agggggggghf..','ahhhhhhhhh...']
+ const colors={a:'#cbfaff',b:'#91e9ff',c:'#64ceff',d:'#51c4ff',e:'#348aff',f:'#1941b2',g:'#467aff',h:'#3053db',i:'#43caff',j:'#94ffff'}
+ cube.forEach((row,y)=>[...row].forEach((v,x)=>{if(colors[v])rect(95+2*x,8+2*y,2,2,colors[v])}))
+ const glyphs={V:'111111111111111011101000100',I:'1111100100001000010011111',M:'1000111011101011000110001',E:'1111110000111101000011111',C:'1111110000100001000011111',L:'1000010000100001000011111',A:'0111010001111111000110001',N:'1000111001101011001110001',R:'1111010001111101010010011'}
+ glyphs.V='1000110001100010101000100'
+ for(let dy of [3,1,0]){
+ let x=44
+ for(const ch of 'VIME CLEANER'){
+  if(ch===' '){x+=6;continue}
+  ;[...glyphs[ch]].forEach((v,i)=>{if(v==='1')rect(x+2*(i%5),39+2*Math.floor(i/5)+dy,2,2,dy===3?'#202857':dy?'#5696dd':'#ffffff')})
+  x+=12
+ }
+ }
+}
+landscape()
+</script>
+<script>function select(g,r,now){
+ const rows=[]
+ if(!r.filters.length||!g.members.some(m=>m.user.id===g.self))return rows
+ for(const m of g.members){
+  const u=m.user,p=g.live[u.id]
+  if(m.status!=='MEMBER'||u.id===g.self||p?.online?.value!==false||
+     p.id!==u.id||p.username!==u.username||p.guild?.id!==g.id||
+     !/^[a-zA-Zа-яА-ЯёЁ0-9_]{1,32}$/.test(u.username)||
+     r.keep.includes(u.username.toLowerCase()))continue
+  const days=t=>Number.isSafeInteger(t)&&t>0&&t<=now?Math.floor((now-t)/86400):NaN
+  const values=[days(p.lastSeen),m.guildExp,m.guildCoins,p.level,days(m.joined),Number.isFinite(p.playedSeconds)?Math.floor(p.playedSeconds/3600):NaN]
+  const hits=[]
+  if(!Number.isFinite(values[0])||!Number.isFinite(values[4]))continue
+  if(r.filters.some(([i])=>!Number.isFinite(values[i])||values[i]<0))continue
+  for(const [i,n,label] of r.filters){
+   if(i===0||i===4?values[i]>=n:values[i]<n)hits.push(label+' '+n+' (факт '+values[i]+')')
+  }
+  if(hits.length>=r.min)rows.push({name:u.username,hits})
+ }
+ return rows
+}
+if(typeof module!=='undefined')module.exports=select
+</script><script>
+const el=id=>document.getElementById(id)
+const fields=['Дней без игры ≥','Вклад опыта <','Вклад коинов <','Уровень <','Дней в гильдии ≥','Часов в игре <']
+const icons=[
+ ['#70caff','M12 7v5l3 2 M12 2a10 10 0 1 0 .01 0'],
+ ['#b19aff','M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'],
+ ['#ffc553','M12 2a10 10 0 1 0 .01 0 M12 7l4 5-4 5-4-5z'],
+ ['#ff86af','M4 12l8-7 8 7M4 19l8-7 8 7'],
+ ['#6ce0ca','M3 5h18v16H3zM7 3v5m10-5v5M3 11h18M8 16h3'],
+ ['#81aaff','M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5']
+]
+fields.forEach((s,i)=>{
+ const [tone,path]=icons[i]
+ el('filters').insertAdjacentHTML('beforeend',`
+ <div class="row" style="--tone:${tone}">
+ <label for="c${i}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg>${s}</label>
+ <input type=number required min=1 aria-label="Порог · ${s}" id=v${i} value=${[14,1000,500,10,7,10][i]}>
+ <input type=checkbox role=switch id=c${i} ${i?'':'checked'}></div>`)
+})
+const controls=[...document.querySelectorAll('input,select')]
+const prefs=JSON.parse(Native.settings())
+controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
+let rules,stamp
+function savePrefs(){
+ const data={}
+ controls.forEach(x=>{data[x.id]=x.type==='checkbox'?x.checked:x.value})
+ Native.save(JSON.stringify(data))
+}
+function change(){Native.reset();
+ el('list').replaceChildren();el('msg').textContent=''
+ fields.forEach((s,i)=>el('v'+i).disabled=!el('c'+i).checked)
+ el('count').style.display=el('mode').selectedIndex===2?'flex':'none'
+ el('num').disabled=el('mode').selectedIndex!==2
+}
+change();el('form').oninput=change
+el('form').onsubmit=e=>{
+ e.preventDefault();change()
+ const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
+ const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
+ if(!filters.length||min>filters.length||!el('nick').value.trim()){el('msg').textContent='Проверь ник, условия и число совпадений';return}
+ rules={filters,min,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
+ savePrefs()
+ el('form').inert=true;el('go').disabled=true;el('msg').textContent='Проверяем состав и онлайн…'
+ el('msg').scrollIntoView({block:'start'});Native.load(el('nick').value.trim())
+}
+function done(s){
+ el('form').inert=false;el('go').disabled=false
+ try{
+ const g=JSON.parse(s);stamp=Date.now()
+ const rows=select(g,rules,stamp/1000)
+ el('msg').textContent=g.name+' · Подходят '+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
+ for(const row of rows){
+ const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
+ box.textContent=row.name;desc.textContent=row.hits.join(' • ')
+ btn.textContent='Скопировать /g kick '+row.name
+ btn.onclick=()=>{
+ if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
+ Native.copy(row.name,el("client").value.trim());btn.textContent='Пример · '+row.name;btn.disabled=true
+ }
+ box.append(desc,btn);el('list').append(box)
+ }
+ el('msg').scrollIntoView({block:'start'})
+ }catch(e){el('msg').textContent='Не удалось проверить состав. Проверь ник, наличие гильдии и подключение.'}
+}
+</script></html>
