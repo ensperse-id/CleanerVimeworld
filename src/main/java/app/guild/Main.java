@@ -268,13 +268,14 @@ public class Main extends Activity {
    GamePanel active=panel;
    runOnUiThread(()->{if(active!=null&&panel==active)active.schedule(run,ticket,ms);});
   }
-  @JavascriptInterface public boolean panel(int guild,String approved,float x,float y,int delay,int timeout){
+  @JavascriptInterface public boolean panel(int guild,String approved,float x,float y,int delay,int timeout,boolean holdText){
    if(!available())return false;
    if(!overlayAllowed()){toast("Разреши показ панели");return false;}
    if(x<=0||x>30||y<1||y>99||guild<1||timeout<3000||delay<0)return false;
    runOnUiThread(()->{
     installPanel(false,x,y,delay,timeout);
     if(panel==null)return;
+    panel.holdText=holdText;
     try{panel.approve(guild,new JSONArray(approved));}
     catch(Exception e){panel.stop();return;}
     // Only background our own task. Never start or recreate a game activity.

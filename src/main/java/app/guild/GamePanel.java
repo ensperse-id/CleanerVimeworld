@@ -186,6 +186,7 @@ final class GamePanel {
  private String target,stagedCommand;
  private AccessibilityNodeInfo stagedEditor;
  private CommandPair pair;
+ boolean holdText;
  private boolean awaiting;
  private long deadline,inputDeadline;
  private long progressBy,wakeAt;
@@ -265,7 +266,11 @@ final class GamePanel {
   String command=pair.command();
   AccessibilityNodeInfo n=editor("");
   if(n==null||Build.VERSION.SDK_INT<30||!supportsEnter(n)){
-   if(viaKeyboard(command))waitForEnter(input::submit);
+   if(!viaKeyboard(command))return;
+   if(holdText)waitForEnter(input::submit);
+   else if(input.submit())sent();
+   else abort("Ввод прерван перед Enter");
+
    return;
   }
   Bundle args=new Bundle();
@@ -283,7 +288,7 @@ final class GamePanel {
   });
  }
  private void waitForEnter(java.util.function.BooleanSupplier submit){
-  int hold=pair.beforeEnterMs();
+  int hold=holdText?pair.beforeEnterMs():160;
   deadline=inputDeadline=SystemClock.elapsedRealtime()+hold+timeout;
   update(target+" · "+(pair.confirming()?"подтверждение":"кик")+" · Enter через "+hold/1000+" с");
   timer.postDelayed(()->{
@@ -350,17 +355,21 @@ final class GamePanel {
    abort("Панель закрывает чат. Перемести её и проверь очередь");return;
   }
   previousEditor=Build.VERSION.SDK_INT>=33?AndroidEditor.current(service):null;
-  input=new GameEditor();
+  int pause=dev||holdText?0:pair.beforeEnterMs();
+  int wait=delay+pause;
+  input=new GameEditor(!dev&&!holdText);
   opened=SystemClock.elapsedRealtime();typing=true;
-  inputDeadline=opened+delay+Math.min(timeout,4500);
+  inputDeadline=opened+wait+Math.min(timeout,4500);
+  if(!dev)deadline+=wait;
   if(!dev)inputDeadline=Math.min(inputDeadline,deadline);
   if(dev){old.addAll(links(root));card.action.setEnabled(false);}
+  else if(pause>0)update(target+(pair.confirming()?" · подтверждение":" · кик")+" через "+wait/1000f+" с");
   else update(target+(pair.confirming()?" · подтверждение":" · открываем чат"));
   Path path=new Path();path.moveTo(r.left+r.width()*x/100,r.top+r.height()*y/100);
   GestureDescription tap=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,70)).build();
   if(!service.dispatchGesture(tap,new AccessibilityService.GestureResultCallback(){
    public void onCancelled(GestureDescription g){abort("Android отменил касание чата");}
-   public void onCompleted(GestureDescription g){if(!closed)timer.postDelayed(GamePanel.this::tryInput,delay);}
+   public void onCompleted(GestureDescription g){if(!closed)timer.postDelayed(GamePanel.this::tryInput,wait);}
   },timer))abort("Не удалось нажать кнопку чата");
  }
  private boolean supportsEnter(AccessibilityNodeInfo field){
@@ -490,7 +499,7 @@ final class GamePanel {
    long now=SystemClock.elapsedRealtime();
    if("Пауза".equals(phase))progressBy=0;
    else if("Проверка".equals(phase))progressBy=now+timeout+1500;
-   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+13000;
+   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+2L*delay+13000;
    else progressBy=now+5000;
   }
   done=index;ok=sentCount;missed=errors;

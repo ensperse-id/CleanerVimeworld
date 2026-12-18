@@ -30,9 +30,11 @@ public class GuildKeys extends InputMethodService {
   long session=ime.opened;
   return editor.stage(()->{
    if(connected.get()!=ime||session!=ime.opened||ime.getCurrentInputConnection()!=connection||!valid.getAsBoolean())return false;
-   ExtractedText current=connection.getExtractedText(new ExtractedTextRequest(),0);
+   if(!editor.immediate()){
+    ExtractedText current=connection.getExtractedText(new ExtractedTextRequest(),0);
    if(current==null||current.startOffset!=0||!ChatInput.matches(current.text,command,gameField)
      ||ime.getCurrentInputConnection()!=connection||!valid.getAsBoolean())return false;
+   }
    if(gameField)return connection.performEditorAction(EditorInfo.IME_ACTION_DONE);
    ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
    return true;
