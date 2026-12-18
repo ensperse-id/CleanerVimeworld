@@ -295,7 +295,7 @@ final class GamePanel {
     }
     awaiting=false;
     openChat();
-   },650);
+   },225);
    return;
   }
   update(target+" · ждём ответ");
