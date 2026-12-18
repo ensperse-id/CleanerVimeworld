@@ -15,7 +15,7 @@ async function test(){
  q.completed(kicks[0]+1);assert.equal(q.index,0)
  q.completed(kicks[0]);q.completed(kicks[0]);assert.equal(q.sentCount,1)
  assert.equal(q.phase,'Интервал');assert.equal(calls.length,2)
- await wait(1020)
+ await wait(3020)
  assert.equal(calls.length,3)
  q.result(calls[2],{...rows[1],role:'ELDER'})
  assert.equal(q.index,2);assert.equal(q.errors,1);assert.equal(finished,1)
@@ -38,7 +38,7 @@ async function test(){
  assert.match(next.log[0],/команды отправлены/)
  assert.equal(next.phase,'Интервал')
  next.pause();next.start();assert.equal(next.phase,'Интервал')
- await wait(1020)
+ await wait(3020)
  assert.equal(next.phase,'Проверка')
  next.result(next.serial,rows[1]);next.completed(kicks.at(-1))
  assert.equal(next.index,2);assert.equal(next.sentCount,2)
@@ -62,8 +62,8 @@ async function test(){
    assert.equal(full.phase,'Выполнение')
    full.completed(kicks.at(-1))
    if(full.index<many.length){
-    assert.equal(timer.ms,1000)
-    now+=999;timer.fn()
+    assert.equal(timer.ms,3000)
+    now+=2999;timer.fn()
     assert.equal(full.phase,'Интервал');assert.equal(timer.ms,1)
     now++;timer.fn()
    }
