@@ -417,12 +417,16 @@ function done(s){
 }
 function showRoster(g,missing){
  lock(false)
- const rows=select(g,rules,Date.now()/1000)
- el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'
+ const selected=select(g,rules,Date.now()/1000)
+ const recent=clean?new Set(JSON.parse(Native.recentNames(g.id))):new Set()
+ const rows=selected.filter(row=>!recent.has(row.name.toLowerCase()))
+ const skipped=selected.length-rows.length
+ const note=skipped?' Пропущено за последние 3 минуты — '+skipped+'.':''
+ el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'+note
  if(missing)el('msg').textContent+=' Пропущено без данных о скине: '+missing+'.'
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
- if(clean&&rows.length&&checkLaunch(el('startError')))begin(g.id,g.name,rows)
+ if(clean&&rows.length&&checkLaunch(el('startError')))begin(g.id,g.name,rows,note)
 }
 function permissionHelp(step){
  const access=step==='access'
@@ -488,13 +492,14 @@ function lock(b){
  el('form').inert=b
  for(const id of ['go','start','gear','permissions'])el(id).disabled=b
 }
-function begin(id,guildName,rows){
+function begin(id,guildName,rows,note){
  cancelSkins()
  const run=++generation
  if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
  lock(true);el('run').hidden=false
- el('msg').textContent='Проверь гильдию и аккаунт перед нажатием «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'
+ el('msg').textContent='Проверь гильдию и аккаунт перед нажатием «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'+note
  queue=new ReviewQueue(rows,{guild:id,timeout:+el('timeout').value*1000},{
+  schedule(ticket,ms){Native.schedule(run,ticket,ms)},
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},
   show(phase,name,i,n,errors,log,sentCount){
@@ -519,6 +524,9 @@ function begin(id,guildName,rows){
   }
  })
  queue.show()
+}
+function wakeQueue(run,ticket){
+ if(queue&&generation===run)queue.wake(ticket)
 }
 function completed(run,serial){
  if(queue&&generation===run)queue.completed(serial)

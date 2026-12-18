@@ -6,6 +6,7 @@ class ReviewQueue {
   this.index=this.errors=this.serial=this.sentCount=0
   this.phase='Готово'
   this.nextAllowedAt=0
+  this.quotaRetries=0
   this.log=[]
   this.finished=false
  }
@@ -24,7 +25,7 @@ class ReviewQueue {
   if(remaining>0){
    this.phase='Интервал'
    this.show()
-   this.timer=setTimeout(()=>this.next(),remaining)
+   this.schedule(remaining)
    return
   }
   this.phase='Проверка'
@@ -63,16 +64,27 @@ class ReviewQueue {
  advance(){
   this.invalidate()
   this.index++
+  this.quotaRetries=0
   if(this.index===this.rows.length)return this.stop('Завершено')
   this.next()
  }
  limited(serial,ms){
   if(this.finished||this.phase!=='Проверка'||serial!==this.serial)return
+  if(++this.quotaRetries>3)return this.stop("Лимит API не снят")
   if(!Number.isFinite(ms)||ms<=0||ms>300000)return this.stop('Лимит API')
   this.invalidate()
   this.phase='Лимит API'
   this.show()
-  this.timer=setTimeout(()=>this.next(),ms)
+  this.schedule(ms)
+ }
+ schedule(ms){
+  const ticket=this.serial
+  if(this.io.schedule)this.io.schedule(ticket,ms)
+  else this.timer=setTimeout(()=>this.wake(ticket),ms)
+ }
+ wake(ticket){
+  if(this.finished||ticket!==this.serial||!['Интервал','Лимит API'].includes(this.phase))return
+  this.next()
  }
  pause(){
   if(!['Проверка','Интервал','Лимит API'].includes(this.phase)||this.finished)return

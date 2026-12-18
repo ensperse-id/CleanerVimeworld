@@ -292,6 +292,7 @@ footer{text-align:center;margin-top:12px}
  const demoSkin=name=>({SnowPeak:'alex',RiverFox:'steve',Storm:'alex'})[name]||'custom'
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
+  recentNames:()=> '[]',schedule:(run,ticket,ms)=>setTimeout(()=>wakeQueue(run,ticket),ms),
   settings:()=>JSON.stringify({guild:'Демо'}),
   chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.lastReport||'',report:(line,j)=>window.lastReport=j,
@@ -372,6 +373,7 @@ landscape()
   this.index=this.errors=this.serial=this.sentCount=0
   this.phase='Готово'
   this.nextAllowedAt=0
+  this.quotaRetries=0
   this.log=[]
   this.finished=false
  }
@@ -390,7 +392,7 @@ landscape()
   if(remaining>0){
    this.phase='Интервал'
    this.show()
-   this.timer=setTimeout(()=>this.next(),remaining)
+   this.schedule(remaining)
    return
   }
   this.phase='Проверка'
@@ -429,16 +431,27 @@ landscape()
  advance(){
   this.invalidate()
   this.index++
+  this.quotaRetries=0
   if(this.index===this.rows.length)return this.stop('Завершено')
   this.next()
  }
  limited(serial,ms){
   if(this.finished||this.phase!=='Проверка'||serial!==this.serial)return
+  if(++this.quotaRetries>3)return this.stop("Лимит API не снят")
   if(!Number.isFinite(ms)||ms<=0||ms>300000)return this.stop('Лимит API')
   this.invalidate()
   this.phase='Лимит API'
   this.show()
-  this.timer=setTimeout(()=>this.next(),ms)
+  this.schedule(ms)
+ }
+ schedule(ms){
+  const ticket=this.serial
+  if(this.io.schedule)this.io.schedule(ticket,ms)
+  else this.timer=setTimeout(()=>this.wake(ticket),ms)
+ }
+ wake(ticket){
+  if(this.finished||ticket!==this.serial||!['Интервал','Лимит API'].includes(this.phase))return
+  this.next()
  }
  pause(){
   if(!['Проверка','Интервал','Лимит API'].includes(this.phase)||this.finished)return
@@ -837,12 +850,16 @@ function done(s){
 }
 function showRoster(g,missing){
  lock(false)
- const rows=select(g,rules,Date.now()/1000)
- el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'
+ const selected=select(g,rules,Date.now()/1000)
+ const recent=clean?new Set(JSON.parse(Native.recentNames(g.id))):new Set()
+ const rows=selected.filter(row=>!recent.has(row.name.toLowerCase()))
+ const skipped=selected.length-rows.length
+ const note=skipped?' Пропущено за последние 3 минуты — '+skipped+'.':''
+ el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'+note
  if(missing)el('msg').textContent+=' Пропущено без данных о скине: '+missing+'.'
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
- if(clean&&rows.length&&checkLaunch(el('startError')))begin(g.id,g.name,rows)
+ if(clean&&rows.length&&checkLaunch(el('startError')))begin(g.id,g.name,rows,note)
 }
 function permissionHelp(step){
  const access=step==='access'
@@ -908,13 +925,14 @@ function lock(b){
  el('form').inert=b
  for(const id of ['go','start','gear','permissions'])el(id).disabled=b
 }
-function begin(id,guildName,rows){
+function begin(id,guildName,rows,note){
  cancelSkins()
  const run=++generation
  if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
  lock(true);el('run').hidden=false
- el('msg').textContent='Проверь гильдию и аккаунт перед нажатием «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'
+ el('msg').textContent='Проверь гильдию и аккаунт перед нажатием «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'+note
  queue=new ReviewQueue(rows,{guild:id,timeout:+el('timeout').value*1000},{
+  schedule(ticket,ms){Native.schedule(run,ticket,ms)},
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},
   show(phase,name,i,n,errors,log,sentCount){
@@ -939,6 +957,9 @@ function begin(id,guildName,rows){
   }
  })
  queue.show()
+}
+function wakeQueue(run,ticket){
+ if(queue&&generation===run)queue.wake(ticket)
 }
 function completed(run,serial){
  if(queue&&generation===run)queue.completed(serial)

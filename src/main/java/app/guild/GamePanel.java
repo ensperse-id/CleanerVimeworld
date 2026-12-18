@@ -131,6 +131,10 @@ final class GamePanel {
     }
    }else if(root==null||!box.isAttachedToWindow()){abort("Окно игры недоступно");return;}
    else if(!calibrating&&!online()){abort("Потеряно соединение");return;}
+   if(playing){
+    watchProgress();
+    if(closed)return;
+   }
    if(waiting&&SystemClock.elapsedRealtime()>expires){
     finishAndReturn("Нет доступной ссылки. Проверь чат и введи DEV вручную.");return;
    }
@@ -184,6 +188,36 @@ final class GamePanel {
  private CommandPair pair;
  private boolean awaiting;
  private long deadline,inputDeadline;
+ private long progressBy,wakeAt;
+ private Runnable wake;
+ private String phase="";
+ private String waitLabel="";
+ private void cancelWake(){
+  if(wake!=null)timer.removeCallbacks(wake);
+  wake=null;wakeAt=0;
+ }
+ void schedule(int generation,int ticket,int ms){
+  if(closed||!playing||ms<1||ms>300000)return;
+  if(!"Интервал".equals(phase)&&!"Лимит API".equals(phase))return;
+  cancelWake();
+  wakeAt=SystemClock.elapsedRealtime()+ms;
+  progressBy=wakeAt+5000;
+  waitLabel=phase;
+  wake=()->{
+   wake=null;wakeAt=0;
+   if(closed||!playing)return;
+   if(!ready()){abort("Окно игры или сеть недоступны");return;}
+   host.js("wakeQueue("+generation+","+ticket+")");
+  };
+  timer.postDelayed(wake,ms);
+ }
+ private void watchProgress(){
+  long now=SystemClock.elapsedRealtime();
+  if(progressBy>0&&now>=progressBy){
+   abort("Очередь не отвечает · "+phase+". Проверь чат");return;
+  }
+  if(wakeAt>now)update(waitLabel+" · "+((wakeAt-now+999)/1000)+" с");
+ }
  private android.view.inputmethod.EditorInfo previousEditor;
  private GameEditor input;
 
@@ -206,6 +240,8 @@ final class GamePanel {
   if(playing||closed||approved.isEmpty())return;
   playing=true;card.running();update("Проверяем состав…");
   if(!ready()){abort("Окно игры недоступно");return;}
+  host.rememberQueue(guild,approved.values());
+  phase="Старт";progressBy=SystemClock.elapsedRealtime()+5000;
   host.js("queue?.start()");
  }
  private boolean ready(){
@@ -269,6 +305,7 @@ final class GamePanel {
   }
   update(target+" · команды отправлены");
   awaiting=false;target=null;pair=null;
+  progressBy=SystemClock.elapsedRealtime()+5000;
   host.js("completed("+run+","+serial+")");
  }
  void abort(String reason){
@@ -424,6 +461,15 @@ final class GamePanel {
  }
  void progress(String phase,String name,int index,int total,int sentCount,int errors){
   if(dev||calibrating)return;
+  if(playing&&!closed){
+   cancelWake();
+   this.phase=phase;
+   long now=SystemClock.elapsedRealtime();
+   if("Пауза".equals(phase))progressBy=0;
+   else if("Проверка".equals(phase))progressBy=now+timeout+1500;
+   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+5000;
+   else progressBy=now+5000;
+  }
   done=index;ok=sentCount;missed=errors;
   if(card!=null)card.progress(index,total,sentCount,errors);
   if(!closed)update("Готово".equals(phase)?"Готово к запуску":name.isEmpty()?phase:name+" · "+phase);
@@ -478,6 +524,7 @@ final class GamePanel {
   if(closed&&!terminal)return;
   terminal=keep;
   closed=true;timer.removeCallbacksAndMessages(null);
+  if(!dev&&!calibrating&&host.panel==this&&host.pending!=null)host.pending.cancel(true);
   if(calibrating)host.js("calibrationEnded()");
   if(stagedEditor!=null){
    try{

@@ -77,6 +77,17 @@ async function test(){
  await wait(15);assert.equal(quota.phase,'Проверка');assert.equal(quota.index,0)
  quota.limited(quota.serial,5);quota.stop()
  const checks=calls.length;await wait(15);assert.equal(calls.length,checks)
+ const native=create(), wakes=[]
+ native.io.schedule=(ticket,ms)=>wakes.push({ticket,ms})
+ native.start();native.limited(native.serial,5000)
+ assert.equal(wakes[0].ms,5000)
+ native.pause();native.wake(wakes[0].ticket);assert.equal(native.phase,'Пауза')
+ native.start();native.limited(native.serial,5000)
+ native.wake(wakes[1].ticket);assert.equal(native.phase,'Проверка')
+ const count=calls.length
+ native.wake(wakes[1].ticket);assert.equal(calls.length,count)
+ native.limited(native.serial,5000);native.wake(wakes[2].ticket)
+ native.limited(native.serial,5000);assert.equal(native.phase,'Лимит API не снят')
  console.log('queue, cancellation and command counts OK')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
