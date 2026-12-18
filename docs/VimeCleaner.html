@@ -154,6 +154,11 @@ footer{text-align:center;margin-top:12px}
 #restrictedHelp summary{cursor:pointer;color:#a6d9ff;padding:12px 0;font-weight:bold}
 #restrictedHelp p{font-size:14px}
 #openSettings{background:#236cdf}
+
+#accessState:disabled,#overlayState:disabled{opacity:1;color:#83ebce;background:#103137}
+#restrictedHelp{margin-top:8px}
+#restrictedHelp summary{padding:10px 0}
+#permissionHelp #later{background:transparent;color:#aec4df}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -207,15 +212,14 @@ footer{text-align:center;margin-top:12px}
 <h2 id=permissionTitle></h2>
 <p id=permissionReason></p>
 <ol id=permissionSteps></ol>
-<details id=restrictedHelp hidden>
-<summary>Служба серая или доступ запрещён?</summary>
-<p>На Xiaomi открой карточку VimeUtilities и прокрути вниз до «Расширенных настроек». Включи «Предоставить доступ к ограниченным настройкам». В разделы разрешений заходить не нужно.</p>
-<p>Если переключателя нет, проверь меню ⋮ → «Разрешить ограниченные настройки».</p>
-<p>Вернись в специальные возможности и включи «Гильдия · проверка запроса».</p>
-<button type=button id=appInfo>Открыть карточку VimeUtilities</button>
-</details>
-<small>Для просмотра состава и проверки скинов этот доступ не нужен.</small>
 <button type=button id=openSettings>Открыть настройки Android</button>
+<details id=restrictedHelp hidden>
+<summary>Служба серая? Как включить</summary>
+<p>На Xiaomi открой карточку приложения и прокрути её до конца. В разделе «Расширенные настройки» включи «Предоставить доступ к ограниченным настройкам».</p>
+<p>Если такого переключателя нет, проверь меню ⋮ → «Разрешить ограниченные настройки».</p>
+<button type=button id=appInfo>Открыть карточку VimeUtilities</button>
+<p>Затем вернись сюда и нажми «Открыть специальные возможности».</p>
+</details>
 <button type=button id=later>Позже</button>
 </dialog>
 <dialog id=botDialog aria-labelledby=botTitle>
@@ -247,7 +251,8 @@ footer{text-align:center;margin-top:12px}
 <button onclick="Native.remove()">Удалить токен</button>
 <small>Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
 <details open><summary>Автоматизация</summary>
-<button type=button onclick="permissionHelp('overlay')">Поверх других приложений</button>
+<button type=button id=overlayState onclick="permissionHelp('overlay')">Панель поверх игры</button>
+<button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
 <button type=button onclick="Native.chooseLog()">Выбрать latest.log</button>
 <small>В разделе VimeWorld открой папку logs. Журнал нужен для проверки аккаунта и новых ответов чата. Читается на устройстве без копирования.</small>
 <label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
@@ -262,14 +267,14 @@ footer{text-align:center;margin-top:12px}
 <h2>Клавиатура команд</h2>
 <small>Если игра не даёт доступ к полю ввода, выбери клавиатуру «Гильдия · команды» в игровом чате.</small>
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
-<button type=button onclick="permissionHelp('access')">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
+<p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
 <footer><a id=developer href="https://t.me/enspers" aria-label="Разработчик: esnperse. Открыть в Telegram">Разработчик: <span>esnperse</span></a></footer>
 <script>(function demo(){
  const demoSkin=name=>({SnowPeak:'alex',RiverFox:'steve',Storm:'alex'})[name]||'custom'
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  showOverlayIntro:()=>false,setup:()=> 'preview',appInfo:help,overlayPermission:help,chooseLog:help,kick:help,
+  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,setup:()=> 'preview',appInfo:help,overlayPermission:help,chooseLog:help,kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   scanSkins(batch,json){
@@ -606,6 +611,7 @@ function skinResult(batch,index,skin){
  if(batch===skinBatch&&skinCallback)skinCallback(index,skin)
 }
 function optionsOpen(){
+ setupChanged()
  el('log').textContent=Native.history()
  el('options').showModal()
  el('options').scrollTop=0
@@ -613,7 +619,10 @@ function optionsOpen(){
 function status(){
  el('connection').textContent=el('api').textContent='API · '+Native.status()
 }
-status();setInterval(status,1000)
+status();setInterval(()=>{
+ status()
+ if(!document.hidden&&(el('permissionHelp').open||el('options').open||el('setupHint')))setupChanged()
+},1000)
 function valid(){
  return [...el('options').querySelectorAll('input')].every(x=>x.reportValidity())
 }
@@ -773,10 +782,10 @@ function showRoster(g,missing){
  if(clean&&rows.length){
   const btn=document.createElement('button')
   btn.id='confirm'
-  btn.textContent='Запуск · '+rows.length
+  btn.dataset.count=rows.length
   const hint=document.createElement('small')
   hint.id='setupHint'
-  el('list').append(hint)
+  el('list').append(hint,btn)
   setupChanged()
   btn.onclick=()=>{
    const step=Native.setup()
@@ -790,21 +799,23 @@ function showRoster(g,missing){
    }
    begin(g.id,g.name,rows)
   }
-  el('list').append(btn)
+
  }
 }
 function permissionHelp(step){
  const access=step==='access'
  const dialog=el('permissionHelp')
- el('permissionTitle').textContent=access?'Обязательно для автоочистки':'Панель поверх игры'
+ dialog.dataset.step=step
+ el('openSettings').textContent=access?'Открыть специальные возможности':'Открыть настройки Android'
+ el('permissionTitle').textContent=access?'Управление чатом':'Панель поверх игры'
  el('permissionReason').textContent=access?
-  'Включи службу «Гильдия · проверка запроса». Без неё запуск невозможен. Служба может читать экран и выполнять нажатия, чтобы открыть чат и отправить команды.':
+  'Для автоочистки нужна служба Android. Она может читать экран и выполнять нажатия, чтобы открыть чат и отправить команды.':
   'Разреши VimeUtilities показывать кнопки «Старт» и «Стоп» поверх VimeWorld.'
  const steps=access?[
-  'Нажми «Открыть настройки Android» и выбери «Скачанные приложения» или «Установленные приложения».',
+  'Открой «Скачанные приложения» или «Установленные приложения».',
   'Выбери «Гильдия · проверка запроса».',
-  'Включи «Использовать службу» и нажми «Разрешить».',
-  'Вернись в VimeUtilities.'
+  'Включи верхний переключатель и подтверди доступ. «Быстрый доступ» оставь выключенным.',
+  'Вернись в VimeUtilities. Проверим подключение автоматически.'
  ]:[
   'Если Android откроет список, выбери VimeUtilities.',
   'Включи «Показывать поверх других приложений».',
@@ -816,10 +827,9 @@ function permissionHelp(step){
   return item
  }))
  el('restrictedHelp').hidden=!access
- el('restrictedHelp').open=access
+ el('restrictedHelp').open=false
  el('appInfo').onclick=()=>Native.appInfo()
  el('openSettings').onclick=()=>{
-  dialog.close()
   if(access)Native.access()
   else Native.overlayPermission()
  }
@@ -828,12 +838,25 @@ function permissionHelp(step){
  dialog.scrollTop=0
 }
 function setupChanged(){
- if(!el('setupHint'))return
- el('setupHint').textContent=({
-  overlay:'Для панели разреши показ поверх других приложений. После выдачи разрешения вернись и нажми «Запуск».',
-  access:'Для автоочистки обязательно включи «Гильдия · проверка запроса» в специальных возможностях. Нажми «Запуск» для пошаговой инструкции.',
-  log:'Выбери в VimeWorld файл logs/latest.log для локальной проверки аккаунта и ответов сервера.'
- })[Native.setup()]||(!el('x').value||!el('y').value?'Укажи X и Y кнопки чата в настройках.':'В игре проверь аккаунт, гильдию и сервер MiniGames. Закрой чат и не выполняй других действий во время чистки.')
+ const access=Native.chatConnected(),overlay=Native.panelAllowed()
+ for(const [id,title,ok] of [['accessState','Управление чатом',access],['overlayState','Панель поверх игры',overlay]]){
+  const button=el(id)
+  button.textContent=ok?'✓ '+title+' · включено':title+' · настроить'
+  button.disabled=ok
+ }
+ const dialog=el('permissionHelp')
+ if(dialog.open&&(dialog.dataset.step==='access'?access:overlay))dialog.close()
+ const btn=el('confirm')
+ if(!btn||!el('setupHint'))return
+ const step=Native.setup()
+ const coords=!el('x').value||!el('y').value
+ const next={
+  overlay:['Разрешить показ панели','Панель нужна для запуска и остановки очереди в игре.'],
+  access:['Настроить управление чатом','Для автоочистки обязательно включи службу в специальных возможностях.'],
+  log:['Выбрать latest.log','✓ Служба подключена. Для проверки аккаунта и ответов чата открой VimeWorld → .minecraft → logs → latest.log.']
+ }[step]||(coords?['Указать координаты чата','Укажи X и Y кнопки чата в настройках.']:['Запуск','Проверь аккаунт, гильдию и сервер MiniGames. Закрой чат перед запуском.'])
+ btn.textContent=next[0]+' · '+btn.dataset.count
+ el('setupHint').textContent=next[1]
 }
 function lock(b){
  el('form').inert=b

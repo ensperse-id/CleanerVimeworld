@@ -226,6 +226,8 @@ public class Main extends Activity {
   }
   @JavascriptInterface public void overlayPermission(){runOnUiThread(Main.this::askOverlay);}
   @JavascriptInterface public void chooseLog(){runOnUiThread(Main.this::pickLog);}
+  @JavascriptInterface public boolean chatConnected(){return Prompt.active!=null;}
+  @JavascriptInterface public boolean panelAllowed(){return overlayAllowed();}
   @JavascriptInterface public String setup(){
    if(!overlayAllowed())return "overlay";
    if(Prompt.active==null)return "access";

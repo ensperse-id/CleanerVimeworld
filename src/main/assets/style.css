@@ -150,3 +150,8 @@ footer{text-align:center;margin-top:12px}
 #restrictedHelp summary{cursor:pointer;color:#a6d9ff;padding:12px 0;font-weight:bold}
 #restrictedHelp p{font-size:14px}
 #openSettings{background:#236cdf}
+
+#accessState:disabled,#overlayState:disabled{opacity:1;color:#83ebce;background:#103137}
+#restrictedHelp{margin-top:8px}
+#restrictedHelp summary{padding:10px 0}
+#permissionHelp #later{background:transparent;color:#aec4df}
