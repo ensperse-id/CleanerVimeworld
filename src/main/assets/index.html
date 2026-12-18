@@ -45,11 +45,15 @@
 <div class=settingsBar><h2 id=settingsTitle>Настройки</h2>
 <button type=button id=closeOptions aria-label="Закрыть настройки" onclick="el('options').close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
 <h2>API VimeWorld</h2><small id=connection></small>
-<button onclick="Native.token()">Ввести или заменить токен DEV</button>
+<aside id=apiHint>
+<strong>Токен DEV необязателен</strong>
+Проверять состав можно без токена. Лимит — 60 запросов в минуту с одного IP. Если часто проверяешь состав или запускаешь длинные очереди, токен DEV повысит лимит до 300 запросов в минуту.
+</aside>
+<button aria-describedby="apiHint" onclick="Native.token()">Ввести или заменить токен DEV</button>
 <button onclick="automatic()">Получить автоматически</button>
 <button onclick="Native.verify()">Проверить токен</button>
 <button onclick="Native.remove()">Удалить токен</button>
-<small>Токен необязателен. Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
+<small>Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
 <details open><summary>Автоматизация</summary>
 <label>Тест без команд<input type=checkbox id=dry checked></label>
 <small>Серверные ответы и аккаунт в игровом окне пока нельзя надёжно проверить. Отправка исключений заблокирована.</small>

@@ -61,6 +61,8 @@ dialog::backdrop{background:#01050acf}
  #kind,#guild{width:100%;flex:auto}
  #gear{top:4px}
 }
+#apiHint{margin:0 0 10px;padding:12px 14px;border:1px solid #284973;border-radius:14px;background:#102441;color:#bed3ee;font-size:14px;line-height:1.45}
+#apiHint strong{display:block;color:#86d5ff;margin-bottom:4px}
 dialog button{margin:4px 0}
 dialog label{display:flex;align-items:center;justify-content:space-between;margin:9px 0;gap:8px}
 dialog input[type=number]{width:90px}
