@@ -12,7 +12,6 @@ final class CommandPair {
   if(sentCount==2)throw new IllegalStateException();
   return confirming()?"/guild confirm":"/g kick "+target;
  }
- int beforeEnterMs(){return confirming()?3000:5000;}
  boolean confirming(){return sentCount==1;}
  boolean sent(){
   if(sentCount==2)throw new IllegalStateException();

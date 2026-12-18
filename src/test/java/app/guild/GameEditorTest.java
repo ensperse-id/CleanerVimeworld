@@ -15,20 +15,9 @@ public class GameEditorTest {
   Field f=new Field();GameEditor editor=new GameEditor();
   assertEquals(ChatInput.Result.WAIT,editor.send(f,"/example"));
   f.value=ChatInput.PADDING;
-  assertEquals(ChatInput.Result.STAGED,editor.send(f,"/example"));
+  assertEquals(ChatInput.Result.SENT,editor.send(f,"/example"));
   assertEquals(ChatInput.Result.BLOCKED,editor.send(f,"/example"));
-  assertEquals(0,f.enters);
-  assertTrue(editor.submit());assertFalse(editor.submit());
   assertEquals(1,f.inserts);assertEquals(1,f.enters);
- }
- @Test public void changedDuringWait(){
-  for(boolean stopped:new boolean[]{true,false}){
-   Field f=new Field();f.value="";
-   GameEditor editor=new GameEditor();
-   assertEquals(ChatInput.Result.STAGED,editor.send(f,"/example"));
-   if(stopped)f.change=true;else f.value="edited";
-   assertFalse(editor.submit());assertEquals(0,f.enters);
-  }
  }
  @Test public void stopOrMissingReadback(){
   for(boolean change:new boolean[]{true,false}){
@@ -37,34 +26,6 @@ public class GameEditorTest {
    for(int i=0;i<2;i++)assertEquals(ChatInput.Result.BLOCKED,editor.send(f,"/example"));
    assertEquals(1,f.inserts);assertEquals(0,f.enters);
   }
- }
- @Test public void paddingMayChangeDuringWait(){
-  for(String suffix:new String[]{"","/g kick Tia","/g kick Other"}){
-   Field f=new Field();f.value=ChatInput.PADDING;
-   GameEditor editor=new GameEditor();
-   assertEquals(ChatInput.Result.STAGED,editor.send(f,"/g kick Tia"));
-   f.value=suffix;
-   assertEquals(suffix.equals("/g kick Tia"),editor.submit());
-   assertFalse(editor.submit());
-  }
- }
- @Test public void immediateEnterUsesVerifiedWriteWithoutLaterRead(){
-  Field f=new Field(){
-   int reads;
-   public String read(){assertTrue(++reads<=2);return value;}
-  };
-  f.value=ChatInput.PADDING;
-  GameEditor editor=new GameEditor(true);
-  assertEquals(ChatInput.Result.STAGED,editor.send(f,"/g kick Tia"));
-  assertTrue(editor.submit());assertFalse(editor.submit());
-  assertEquals(1,f.enters);assertEquals(1,f.inserts);
- }
- @Test public void immediateStop(){
-  Field f=new Field();f.value="";
-  GameEditor editor=new GameEditor(true);
-  assertEquals(ChatInput.Result.STAGED,editor.send(f,"/guild confirm"));
-  f.change=true;
-  assertFalse(editor.submit());assertEquals(0,f.enters);
  }
  @Test public void preserveDraft(){
   Field f=new Field();f.value="draft";

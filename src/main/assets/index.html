@@ -106,8 +106,7 @@
 <details open><summary>Автоматизация</summary>
 <button type=button onclick="openSetup()">Настроить разрешения</button>
 <label>После открытия чата, мс<input type=number id=chat min=0 max=5000 value=0 required></label>
-<label>Пауза после вставки<input id=holdText type=checkbox role=switch></label>
-<small>По умолчанию после открытия чата ждём 5 с для кика и 3 с для подтверждения, затем вводим команду и сразу нажимаем Enter. Включи переключатель, чтобы ждать между вставкой и Enter.</small>
+<small>При 0 мс ввод начинается, как только поле чата готово.</small>
 <label>Таймаут API и ввода, с<input type=number id=timeout min=3 max=120 value=20 required></label>
 </details>
 <details><summary>Отчёт последнего запуска</summary><pre id=log></pre></details>
@@ -499,7 +498,7 @@ function lock(b){
 function begin(id,guildName,rows){
  cancelSkins()
  const run=++generation
- if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000,el('holdText').checked))return
+ if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
  lock(true);el('run').hidden=false
  el('msg').textContent='Проверь гильдию и аккаунт перед нажатием «Старт» в игре. Выбери VimeWorld в недавних приложениях.'
  queue=new ReviewQueue(rows,{guild:id,timeout:+el('timeout').value*1000},{
@@ -511,7 +510,7 @@ function begin(id,guildName,rows){
     phase+' · '+name+' '+i+'/'+n+' · отправлено пар команд '+sentCount+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
-   el('pause').disabled=!['Проверка','Лимит API','Пауза'].includes(phase)
+   el('pause').disabled=!['Проверка','Интервал','Лимит API','Пауза'].includes(phase)
    Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,sentCount,errors)
   },
   finish(){

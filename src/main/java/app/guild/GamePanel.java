@@ -186,7 +186,6 @@ final class GamePanel {
  private String target,stagedCommand;
  private AccessibilityNodeInfo stagedEditor;
  private CommandPair pair;
- boolean holdText;
  private boolean awaiting;
  private long deadline,inputDeadline;
  private long progressBy,wakeAt;
@@ -199,7 +198,7 @@ final class GamePanel {
  }
  void schedule(int generation,int ticket,int ms){
   if(closed||!playing||ms<1||ms>300000)return;
-  if(!"Лимит API".equals(phase))return;
+  if(!"Интервал".equals(phase)&&!"Лимит API".equals(phase))return;
   cancelWake();
   wakeAt=SystemClock.elapsedRealtime()+ms;
   progressBy=wakeAt+5000;
@@ -267,40 +266,23 @@ final class GamePanel {
   AccessibilityNodeInfo n=editor("");
   if(n==null||Build.VERSION.SDK_INT<30||!supportsEnter(n)){
    if(!viaKeyboard(command))return;
-   if(holdText)waitForEnter(input::submit);
-   else if(input.submit())sent();
-   else abort("Ввод прерван перед Enter");
-
-   return;
+   sent();return;
   }
   Bundle args=new Bundle();
   args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,command);
   if(!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args)){abort("Не удалось ввести команду");return;}
   stagedEditor=n;stagedCommand=command;
-  waitForEnter(()->{
-   AccessibilityNodeInfo field=editor(command);
-   if(field==null){input.failure="Поле чата недоступно или текст изменился";return false;}
-   if(!field.equals(n)&&!(ChatInput.FIELD.equals(n.getViewIdResourceName())&&ChatInput.FIELD.equals(field.getViewIdResourceName()))){
-    input.failure="Фокус перешёл в другое поле";return false;
-   }
-   input.failure="Android отклонил Enter";
-   return field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
-  });
- }
- private void waitForEnter(java.util.function.BooleanSupplier submit){
-  int hold=holdText?pair.beforeEnterMs():160;
-  deadline=inputDeadline=SystemClock.elapsedRealtime()+hold+timeout;
-  update(target+" · "+(pair.confirming()?"подтверждение":"кик")+" · Enter через "+hold/1000+" с");
   timer.postDelayed(()->{
    if(closed)return;
-   try{
-    String step=pair.confirming()?"Подтверждение":"Кик";
-    if(!typing||!ready()){abort(step+" · Окно игры или сеть недоступны");return;}
-    if(SystemClock.elapsedRealtime()>=deadline){abort(step+" · Истекло время ввода");return;}
-    if(!submit.getAsBoolean()){abort(step+" · "+input.failure);return;}
-    sent();
-   }catch(RuntimeException e){abort("Android прервал ввод. Проверь чат");}
-  },hold);
+   AccessibilityNodeInfo field=editor(command);
+   if(field==null||!field.equals(n)||!ready()||SystemClock.elapsedRealtime()>=deadline){
+    abort("Проверь поле чата. Отправка отменена");return;
+   }
+   if(!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())){
+    abort("Не удалось подтвердить отправку. Проверь чат");return;
+   }
+   sent();
+  },160);
  }
  private void sent(){
   stagedEditor=null;stagedCommand=null;
@@ -309,30 +291,21 @@ final class GamePanel {
   deadline=SystemClock.elapsedRealtime()+timeout;
   if(pair.sent()){
    update(target+" · подтверждение");
-   timer.post(this::reopenChat);
+   // Let the keyboard close and the landscape controls return to their positions.
+   timer.postDelayed(()->{
+    if(closed)return;
+    if(!ready()||SystemClock.elapsedRealtime()>=deadline){
+     abort("Не удалось продолжить подтверждение. Проверь чат");return;
+    }
+    awaiting=false;
+    openChat();
+   },225);
    return;
   }
   update(target+" · команды отправлены");
   awaiting=false;target=null;pair=null;
   progressBy=SystemClock.elapsedRealtime()+5000;
   host.js("completed("+run+","+serial+")");
- }
- private void reopenChat(){
-  if(closed)return;
-  try{
-   if(!ready()||SystemClock.elapsedRealtime()>=deadline){
-    abort("Не удалось продолжить подтверждение. Проверь чат");return;
-   }
-   for(AccessibilityWindowInfo window:service.getWindows()){
-    if(window.getType()==AccessibilityWindowInfo.TYPE_INPUT_METHOD){
-     timer.postDelayed(this::reopenChat,50);return;
-    }
-   }
-   AccessibilityNodeInfo root=game();
-   if(root!=null&&hasEditor(root)){timer.postDelayed(this::reopenChat,50);return;}
-   awaiting=false;
-   openChat();
-  }catch(RuntimeException e){abort("Проверь окно игры");}
  }
  void abort(String reason){
   if(closed)return;
@@ -355,21 +328,17 @@ final class GamePanel {
    abort("Панель закрывает чат. Перемести её и проверь очередь");return;
   }
   previousEditor=Build.VERSION.SDK_INT>=33?AndroidEditor.current(service):null;
-  int pause=dev||holdText?0:pair.beforeEnterMs();
-  int wait=delay+pause;
-  input=new GameEditor(!dev&&!holdText);
+  input=new GameEditor();
   opened=SystemClock.elapsedRealtime();typing=true;
-  inputDeadline=opened+wait+Math.min(timeout,4500);
-  if(!dev)deadline+=wait;
+  inputDeadline=opened+delay+Math.min(timeout,4500);
   if(!dev)inputDeadline=Math.min(inputDeadline,deadline);
   if(dev){old.addAll(links(root));card.action.setEnabled(false);}
-  else if(pause>0)update(target+(pair.confirming()?" · подтверждение":" · кик")+" через "+wait/1000f+" с");
   else update(target+(pair.confirming()?" · подтверждение":" · открываем чат"));
   Path path=new Path();path.moveTo(r.left+r.width()*x/100,r.top+r.height()*y/100);
   GestureDescription tap=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,70)).build();
   if(!service.dispatchGesture(tap,new AccessibilityService.GestureResultCallback(){
    public void onCancelled(GestureDescription g){abort("Android отменил касание чата");}
-   public void onCompleted(GestureDescription g){if(!closed)timer.postDelayed(GamePanel.this::tryInput,wait);}
+   public void onCompleted(GestureDescription g){if(!closed)timer.postDelayed(GamePanel.this::tryInput,delay);}
   },timer))abort("Не удалось нажать кнопку чата");
  }
  private boolean supportsEnter(AccessibilityNodeInfo field){
@@ -389,14 +358,12 @@ final class GamePanel {
     &&game()!=null&&online()&&android.provider.Settings.canDrawOverlays(host)&&(dev||playing);
   ChatInput.Result result=Build.VERSION.SDK_INT>=33
     ?AndroidEditor.send(service,previousEditor,input,command,valid):ChatInput.Result.WAIT;
-  if(result==ChatInput.Result.WAIT)result=GuildKeys.sendCommand(input,opened,command,valid);
+  if(result==ChatInput.Result.WAIT)result=GuildKeys.sendCommand(opened,command,valid);
   if(result==ChatInput.Result.WAIT){
    update("Подключаем ввод…");
    timer.postDelayed(this::tryInput,50);
   }else if(result==ChatInput.Result.BLOCKED)abort("Ввод не подтверждён. Проверь поле чата");
-  if(result!=ChatInput.Result.STAGED)return false;
-  if(dev&&!input.submit()){abort("Проверь поле чата");return false;}
-  return true;
+  return result==ChatInput.Result.SENT;
  }
  private AccessibilityNodeInfo editor(String expected){
   AccessibilityNodeInfo root=game();
@@ -407,7 +374,7 @@ final class GamePanel {
   if(expected.isEmpty()){
    if(!ChatInput.empty(n.getText(),ChatInput.FIELD.equals(n.getViewIdResourceName()),
      n.getTextSelectionStart(),n.getTextSelectionEnd()))return null;
-  }else if(!ChatInput.matches(n.getText(),expected,ChatInput.FIELD.equals(n.getViewIdResourceName())))return null;
+  }else if(!expected.equals(String.valueOf(n.getText())))return null;
   return n;
  }
  private void enterDev(){
@@ -499,7 +466,7 @@ final class GamePanel {
    long now=SystemClock.elapsedRealtime();
    if("Пауза".equals(phase))progressBy=0;
    else if("Проверка".equals(phase))progressBy=now+timeout+1500;
-   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+2L*delay+13000;
+   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+5000;
    else progressBy=now+5000;
   }
   done=index;ok=sentCount;missed=errors;
