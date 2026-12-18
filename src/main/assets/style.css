@@ -46,7 +46,7 @@ dialog::backdrop{background:#01050acf}
 #msg:not(:empty),article{padding:15px;margin:12px 0;background:#11203a;border-radius:16px}
 #msg{scroll-margin-top:15px}
 @media(max-width:355px){.row{gap:6px;margin:0 9px}.row label{font-size:13px;gap:6px}input[type=number]{width:54px}}
-#start, #confirm{background:#236cdf;margin-top:10px}
+#start{background:#236cdf;margin-top:10px}
 #api{background:none;color:#82d8ff;min-height:32px;font-size:13px}
 #kind{flex:none;width:auto;min-width:8.2em;min-height:44px;background:#162b4c;border-radius:11px;padding:8px;font-size:14px}
 @media(max-width:355px){
@@ -161,8 +161,8 @@ footer{text-align:center;margin-top:12px}
 #prepare #closeSetup{width:44px;min-width:44px;padding:0;background:transparent;font-size:28px;color:#abd9ff}
 #prepareTitle{font-size:19px;margin:6px 0}
 #doneSetup{background:#236cdf}
-#startError,#launchError{text-align:center;color:#ffd299;font-size:16px;font-weight:600}
-#startError[hidden],#launchError[hidden]{display:none}
+#startError{text-align:center;color:#ffd299;font-size:16px;font-weight:600}
+#startError[hidden]{display:none}
 #setupHint{display:block;color:#a6dcff}
 
 #setupCoords{margin-top:12px;border-top:1px solid #273655}

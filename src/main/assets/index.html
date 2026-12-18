@@ -317,15 +317,15 @@ el('form').onsubmit=e=>{
    el('msg').scrollIntoView({block:'nearest'})
    return
   }
-  loadRoster(true,filters,min,state)
+  loadRoster(true,filters,min)
   return
  }
  loadRoster(false,filters,min)
 }
-function loadRoster(starting,filters,min,state){
+function loadRoster(starting,filters,min){
  change()
  clean=starting
- rules={filters,min,gameState:state,bots:el('bots').checked,protectOfficer:el('protectOfficer').checked,
+ rules={filters,min,bots:el('bots').checked,protectOfficer:el('protectOfficer').checked,
   protectedRanks:donationKeys.filter(key=>el('protect_'+key).checked),
   protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
@@ -396,6 +396,7 @@ function playerList(rows,preview){
  el('list').append(section)
 }
 function done(s){
+ if(queue)return
  status()
  try{
   const g=JSON.parse(s)
@@ -421,24 +422,7 @@ function showRoster(g,missing){
  if(missing)el('msg').textContent+=' Пропущено без данных о скине: '+missing+'.'
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
- if(clean&&rows.length){
-  const hint=document.createElement('small')
-  hint.textContent=(rules.gameState==='visible'?'':'Если игра свёрнута, вернись в MiniGames. ')+'Перед стартом проверь гильдию и аккаунт. Команды уйдут по всей очереди.'
-  el('list').append(hint)
-  const btn=document.createElement('button')
-  btn.type='button'
-  btn.id='confirm'
-  btn.textContent='Запуск · '+rows.length
-  const error=document.createElement('small')
-  error.id='launchError'
-  error.setAttribute('role','alert')
-  error.hidden=true
-  error.textContent='Не настроено'
-  el('list').append(btn,error)
-  btn.onclick=()=>{
-   if(checkLaunch(error))begin(g.id,g.name,rows)
-  }
- }
+ if(clean&&rows.length&&checkLaunch(el('startError')))begin(g.id,g.name,rows)
 }
 function permissionHelp(step){
  const access=step==='access'
@@ -497,10 +481,7 @@ function setupChanged(){
  const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
  const ready=complete===3&&limits
  el('setupHint').textContent=!limits?'Проверь задержку и таймаут в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 3'
- if(ready){
-  el('startError').hidden=true
-  if(el('launchError'))el('launchError').hidden=true
- }
+ if(ready)el('startError').hidden=true
  return ready
 }
 function lock(b){
@@ -511,8 +492,8 @@ function begin(id,guildName,rows){
  cancelSkins()
  const run=++generation
  if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
- lock(true);el('list').replaceChildren();el('run').hidden=false
- el('msg').textContent='Нажми «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'
+ lock(true);el('run').hidden=false
+ el('msg').textContent='Проверь гильдию и аккаунт перед нажатием «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'
  queue=new ReviewQueue(rows,{guild:id,timeout:+el('timeout').value*1000},{
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},
