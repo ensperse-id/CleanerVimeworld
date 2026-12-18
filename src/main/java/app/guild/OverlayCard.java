@@ -16,7 +16,7 @@ import android.widget.*;
 
 final class OverlayCard extends LinearLayout {
  final LinearLayout header,body;
- final TextView title,status,position,success,errors,action;
+ final TextView title,status,position,sentCount,errors,action;
  final ImageView icon;
  final View bar;
  final LinearLayout stats;
@@ -59,9 +59,9 @@ final class OverlayCard extends LinearLayout {
   meter.addView(bar,-1,-1);body.addView(meter,-1,dp(4));
   stats=row();
   position=text("",12,0xffc7d7f0);
-  success=text("✓ 0",12,0xff69e4bc);
+  sentCount=text("➤ 0",12,0xff69e4bc);
   errors=text("! 0",12,0xffffbf72);
-  for(TextView v:new TextView[]{position,success,errors}){
+  for(TextView v:new TextView[]{position,sentCount,errors}){
    v.setGravity(Gravity.CENTER);stats.addView(v,new LayoutParams(0,dp(28),1));
   }
   body.addView(stats);
@@ -125,7 +125,7 @@ final class OverlayCard extends LinearLayout {
  void running(){action.setText("Стоп");paintAction(true);}
  void progress(int index,int total,int ok,int missed){
   position.setText(index+" / "+total);
-  success.setText("✓ "+ok);success.setContentDescription("Исключено "+ok);
+  sentCount.setText("➤ "+ok);sentCount.setContentDescription("Отправлено пар команд "+ok);
   errors.setText("! "+missed);errors.setContentDescription("Ошибок и пропусков "+missed);
   bar.animate().scaleX(total==0?0:Math.min(1f,(float)index/total)).setDuration(180).start();
  }

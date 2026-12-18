@@ -170,9 +170,4 @@ footer{text-align:center;margin-top:12px}
 #startError[hidden],#launchError[hidden]{display:none}
 #setupHint{display:block;color:#a6dcff}
 
-#setupCard #folderHelp[hidden],#logFeedback:empty{display:none}
-#manualLog{margin-top:8px;font-size:14px}
-#manualLog summary{padding:9px 0;color:#a6dcff}
-#setupCard #logFeedback{color:#ffd69d}
-#manualLog code{display:block;color:#a6dcff;overflow-wrap:anywhere;user-select:text;font-size:13px}
 #setupCoords{margin-top:12px;border-top:1px solid #273655}

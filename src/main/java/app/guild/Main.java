@@ -4,7 +4,6 @@ import android.content.*;
 import android.webkit.*;
 import android.os.Bundle;
 import android.os.Build;
-import android.provider.DocumentsContract;
 import org.json.*;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
@@ -29,6 +28,7 @@ public class Main extends Activity {
  ExecutorService work=Executors.newSingleThreadExecutor();
  public void onCreate(Bundle b){
   super.onCreate(b);
+  releaseLegacyAccess();
   api=new Api(this);
   view=new WebView(this);
   // Keep the entire WebView, including modal dialogs, inside the safe area.
@@ -93,8 +93,7 @@ public class Main extends Activity {
   if(panel!=null){panel.close();panel=null;}
   if(pending!=null)pending.cancel(true);
  }
- private static final int PICK_LOG=104,OVERLAY=105,ACCESS=106,PICK_FOLDER=107;
- private volatile boolean findingLog;
+ private static final int OVERLAY=105,ACCESS=106;
  private boolean overlayAllowed(){return android.provider.Settings.canDrawOverlays(this);}
  private void askOverlay(){
   try{
@@ -102,93 +101,26 @@ public class Main extends Activity {
     Uri.parse("package:"+getPackageName())),OVERLAY);
   }catch(ActivityNotFoundException e){toast("Разреши показ поверх других приложений в настройках Android");}
  }
- Uri gameLog(){
-  String value=getPreferences(0).getString("gameLog",null);
-  return value==null?null:Uri.parse(value);
- }
- private String gameRoot(){
-  String base=Build.VERSION.SDK_INT>=29?"Android/data/"+GAME+"/files":"games/Amethyst";
-  return new File(android.os.Environment.getExternalStorageDirectory(),base).getAbsolutePath();
- }
- private Uri logGrant(){
-  String stored=getPreferences(0).getString("logGrant",null);
-  return stored==null?gameLog():Uri.parse(stored);
- }
- private void pickLog(boolean folder){
-  if(findingLog)return;
-  Intent i=new Intent(folder?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
-  if(!folder)i.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-  i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-  i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-    DocumentsContract.buildDocumentUri(GameLog.AUTHORITY,gameRoot()));
-  i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-  try{startActivityForResult(i,folder?PICK_FOLDER:PICK_LOG);}
-  catch(ActivityNotFoundException|SecurityException e){logFeedback("Выбор недоступен. Попробуй ручной выбор файла.");}
- }
- private void logFeedback(String message){
-  js("logFeedback("+JSONObject.quote(message)+")");
- }
  protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
   if(request==OVERLAY||request==ACCESS){js("setupChanged()");return;}
-  if(request!=PICK_FOLDER&&request!=PICK_LOG)return;
-  if(result!=RESULT_OK||data==null||data.getData()==null){logFeedback("Выбор отменён");return;}
-  Uri grant=data.getData();
-  if(!GameLog.AUTHORITY.equals(grant.getAuthority())||!"content".equals(grant.getScheme())){
-   logFeedback("Открой ☰ → VimeWorld. Выбранная папка или файл не из игры.");
-   return;
+ }
+ // Retire persisted access granted to older builds without opening any documents.
+ private void releaseLegacyAccess(){
+  String authority=GAME+".scoped.gamefolder";
+  SharedPreferences prefs=getPreferences(0);
+  SharedPreferences.Editor cleanup=prefs.edit();
+  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){
+   Object value=entry.getValue();
+   if(value instanceof String&&((String)value).startsWith("content://"+authority+"/"))
+    cleanup.remove(entry.getKey());
   }
-  findingLog=true;
-  logFeedback("Проверяем журнал игры…");
-  work.execute(()->bindLog(grant,request==PICK_FOLDER));
- }
- private boolean supportsChat(Uri file){
-  try(GameLog log=new GameLog(getContentResolver(),file)){
-   return log.hasChat();
-  }catch(IOException|RuntimeException unavailable){return false;}
- }
- private void bindLog(Uri grant,boolean folder){
-  ContentResolver resolver=getContentResolver();
-  String message="Журнал не найден. Зайди в MiniGames и повтори поиск или выбери файл вручную.";
-  try{
-   String selected=folder?DocumentsContract.getTreeDocumentId(grant):DocumentsContract.getDocumentId(grant);
-   Uri file=null;
-   if(folder&&gameRoot().equals(selected)){
-    Uri client=DocumentsContract.buildDocumentUriUsingTree(grant,selected+JournalPath.CLIENT_LOG);
-    if(supportsChat(client))file=client;
+  cleanup.apply();
+  for(UriPermission permission:getContentResolver().getPersistedUriPermissions()){
+   if(permission.isReadPermission()&&authority.equals(permission.getUri().getAuthority())){
+    try{getContentResolver().releasePersistableUriPermission(permission.getUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+    catch(SecurityException ignored){}
    }
-   if(file==null){
-    String id=folder?JournalPath.findStandard(gameRoot(),selected,parent->{
-     Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(grant,parent);
-     java.util.List<JournalPath.Entry> entries=new java.util.ArrayList<>();
-     try(android.database.Cursor c=resolver.query(children,new String[]{
-       DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null)){
-      if(c==null)throw new IOException();
-      while(c.moveToNext())entries.add(new JournalPath.Entry(c.getString(0),
-        DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(1))));
-     }
-     return entries;
-    }):selected;
-    message="Не удалось распознать ник и чат. Дождись сообщений в MiniGames и повтори поиск.";
-    if(!JournalPath.journal(gameRoot(),id))return;
-    file=folder?DocumentsContract.buildDocumentUriUsingTree(grant,id):grant;
-    if(!supportsChat(file))return;
-   }
-   Uri previous=logGrant();
-   resolver.takePersistableUriPermission(grant,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   getPreferences(0).edit().putString("gameLog",file.toString()).putString("logGrant",grant.toString()).apply();
-   if(previous!=null&&!grant.equals(previous))try{
-    resolver.releasePersistableUriPermission(previous,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-   }catch(SecurityException ignored){}
-   message="Журнал подключён · "+new File(DocumentsContract.getDocumentId(file)).getName();
-  }catch(SecurityException e){
-   message="Нет доступа к журналу. Попробуй выбрать файл вручную.";
-  }catch(IOException|RuntimeException error){
-   if("multiple".equals(error.getMessage()))message="Найдено несколько журналов. Выбери папку текущей игры.";
-   if("limit".equals(error.getMessage()))message="Слишком много папок. Выбери папку с журналом или сам latest.log.";
-  }finally{
-   findingLog=false;
-   logFeedback(message);
   }
  }
  boolean available(){
@@ -333,20 +265,12 @@ public class Main extends Activity {
    return !overlayAllowed();
   }
   @JavascriptInterface public void overlayPermission(){runOnUiThread(Main.this::askOverlay);}
-  @JavascriptInterface public void chooseLog(){runOnUiThread(()->pickLog(false));}
-  @JavascriptInterface public void findLog(){runOnUiThread(()->pickLog(true));}
   @JavascriptInterface public boolean chatConnected(){return Prompt.active!=null;}
   @JavascriptInterface public boolean panelAllowed(){return overlayAllowed();}
   @JavascriptInterface public boolean restrictedSettings(){return Build.VERSION.SDK_INT>=33;}
-  @JavascriptInterface public boolean journalChosen(){
-   Uri uri=logGrant();
-   return !findingLog&&uri!=null&&checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
-     Intent.FLAG_GRANT_READ_URI_PERMISSION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-  }
   @JavascriptInterface public boolean panel(int guild,String approved,float x,float y,int delay,int timeout){
    if(!available())return false;
    if(!overlayAllowed()){toast("Разреши показ панели");return false;}
-   if(!journalChosen()){toast("Выбери журнал VimeWorld");return false;}
    if(x<=0||x>30||y<1||y>99||guild<1||timeout<3000||delay<250)return false;
    runOnUiThread(()->{
     installPanel(false,x,y,delay,timeout);
@@ -363,9 +287,9 @@ public class Main extends Activity {
    });
   }
   @JavascriptInterface public String history(){return getPreferences(0).getString("history","Запусков пока нет");}
-  @JavascriptInterface public void report(String phase,String journal,String name,int index,int total,int success,int errors){
-   getPreferences(0).edit().putString("history",journal).apply();
-   runOnUiThread(()->{if(panel!=null)panel.progress(phase,name,index,total,success,errors);});
+  @JavascriptInterface public void report(String phase,String summary,String name,int index,int total,int sent,int errors){
+   getPreferences(0).edit().putString("history",summary).apply();
+   runOnUiThread(()->{if(panel!=null)panel.progress(phase,name,index,total,sent,errors);});
   }
   @JavascriptInterface public void finishRun(String reason){
    runOnUiThread(()->{
@@ -402,20 +326,14 @@ public class Main extends Activity {
    pending=work.submit(()->{
     String data="";
     try{
-     JSONObject g=api.roster("id",String.valueOf(guild),user,active.actor);
-     if(!active.sameServer(g.getString("actorGame")))throw new IOException("session");
+     JSONObject g=api.roster("id",String.valueOf(guild),user);
      JSONObject p=g.getJSONObject("live").optJSONObject(String.valueOf(user));
      if(checkSkin&&p!=null&&!Thread.currentThread().isInterrupted())
       p.put("skin",skins.check(p.getString("username")));
      data=g.toString();
     }
     catch(Exception e){
-     String message="Ошибка API или неполные данные";
-     if("session".equals(e.getMessage()))message="Сессия MiniGames не подтверждена или изменилась";
-     if("account".equals(e.getMessage()))message="Аккаунт не найден в выбранной гильдии";
-     if("role".equals(e.getMessage()))message="Недостаточная роль в гильдии";
-     String reason=message;
-     runOnUiThread(()->{if(panel==active)active.abort(reason);});return;
+     runOnUiThread(()->{if(panel==active)active.abort("Ошибка API или неполные данные");});return;
     }
     if(Thread.currentThread().isInterrupted()||panel!=active)return;
     js("checked("+run+","+serial+","+JSONObject.quote(data)+")");

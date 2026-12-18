@@ -177,14 +177,11 @@ final class GamePanel {
  }
  private final Map<Integer,String> approved=new LinkedHashMap<>();
  private final Set<Integer> attempted=java.util.concurrent.ConcurrentHashMap.newKeySet();
- private GameLog log;
- volatile String actor;
- private volatile String server;
  private volatile int guild;
  private int run,serial;
  private String target,stagedCommand;
  private AccessibilityNodeInfo stagedEditor;
- private ChatReply response;
+ private CommandPair pair;
  private boolean awaiting;
  private long deadline,inputDeadline;
  private android.view.inputmethod.EditorInfo previousEditor;
@@ -203,62 +200,34 @@ final class GamePanel {
   }
  }
  boolean checking(int id,int user){
-  return !closed&&playing&&!dev&&actor!=null&&guild==id&&approved.containsKey(user)&&!attempted.contains(user);
- }
- synchronized boolean sameServer(String value){
-  if(value==null||!value.matches("LOBBY|ANN|BB|BP|BW|BWHYPE|BWT|CP|DUELS|GG|HG|KPVP|MW|PRISON|PRISON_LITE|SW|ARC|BRIDGE|JUMPLEAGUE|MURDER|SHEEP|TURFWARS|TNTTAG|TNTRUN|LUCKYWARS|ZOMBIECLAUS|WHITECOLD|HIDE|SPEEDBUILDERS|FALLGUYS|TEAMFORTRESS|EGGWARS|BATTLEBOX|DEATHRUN|FARM|FIREBALLFIGHT|CSS|COR|RANDOMRUSH|RODWARS|GUESSCOLOR|SQUIDGAME|FISHING|STEALACREATURE|PETSIMULATOR|SOLOLEVELING[2-8]?"))return false;
-  if(server==null)server=value;
-  return server.equals(value);
+  return !closed&&playing&&!dev&&guild==id&&approved.containsKey(user)&&!attempted.contains(user);
  }
  private void startQueue(){
   if(playing||closed||approved.isEmpty())return;
-  playing=true;card.running();update("Читаем журнал игры…");
-  host.work.execute(()->{
-   try{
-    GameLog openedLog=new GameLog(host.getContentResolver(),host.gameLog());
-    host.runOnUiThread(()->{
-     if(closed){try{openedLog.close();}catch(Exception ignored){}return;}
-     log=openedLog;actor=log.account;
-     if(!ready()){abort("Окно игры недоступно");return;}
-     host.js("queue?.start()");
-    });
-   }catch(Exception e){
-    host.runOnUiThread(()->abort("account".equals(e.getMessage())?
-      "Не найден аккаунт в журнале":"Журнал недоступен. Повтори поиск журнала"));
-   }
-  });
+  playing=true;card.running();update("Проверяем состав…");
+  if(!ready()){abort("Окно игры недоступно");return;}
+  host.js("queue?.start()");
  }
  private boolean ready(){
   return !closed&&playing&&!dev&&game()!=null&&online()&&android.provider.Settings.canDrawOverlays(host);
  }
- private boolean unchanged(){
-  try{
-   if(log==null)return false;
-   if(response!=null&&response.confirming()){
-    // Preserve an early result and continue checking the session between Enters.
-    return log.read(response)!=ChatReply.Result.BLOCK&&log.complete();
-   }
-   return log.read(null)==ChatReply.Result.WAIT&&log.complete();
-  }catch(Exception e){return false;}
- }
  void kick(int run,int serial,int user,String name){
   if(closed)return;
-  if(!checking(guild,user)||!ready()||server==null||!name.equals(approved.get(user))||
-    name.equalsIgnoreCase(actor)||response!=null||typing||awaiting||!attempted.add(user)){
-   abort("Сессия или очередь изменилась");return;
+  if(!checking(guild,user)||!ready()||!name.equals(approved.get(user))||
+    pair!=null||typing||awaiting||!attempted.add(user)){
+   abort("Окно игры или очередь изменились");return;
   }
-  if(!unchanged()){abort("Смена сессии или постороннее подтверждение");return;}
   this.run=run;this.serial=serial;target=name;
-  response=ChatReply.pair(actor,name);
+  pair=new CommandPair(name);
   deadline=SystemClock.elapsedRealtime()+timeout;
   openChat();
  }
  private void enterCommand(){
   if(closed)return;
-  if(!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
-   abort("Чат или сессия изменились");return;
+  if(!ready()||SystemClock.elapsedRealtime()>=deadline){
+   abort("Проверь окно игры и подключение");return;
   }
-  String command=response.command();
+  String command=pair.command();
   AccessibilityNodeInfo n=editor("");
   if(n==null||Build.VERSION.SDK_INT<30||!supportsEnter(n)){
    if(!viaKeyboard(command))return;
@@ -271,7 +240,7 @@ final class GamePanel {
   timer.postDelayed(()->{
    if(closed)return;
    AccessibilityNodeInfo field=editor(command);
-   if(field==null||!field.equals(n)||!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
+   if(field==null||!field.equals(n)||!ready()||SystemClock.elapsedRealtime()>=deadline){
     abort("Проверь поле чата. Отправка отменена");return;
    }
    if(!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())){
@@ -285,12 +254,12 @@ final class GamePanel {
 
   typing=false;awaiting=true;
   deadline=SystemClock.elapsedRealtime()+timeout;
-  if(response.sent()){
+  if(pair.sent()){
    update(target+" · подтверждение");
    // Let the keyboard close and the landscape controls return to their positions.
    timer.postDelayed(()->{
     if(closed)return;
-    if(!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
+    if(!ready()||SystemClock.elapsedRealtime()>=deadline){
      abort("Не удалось продолжить подтверждение. Проверь чат");return;
     }
     awaiting=false;
@@ -299,23 +268,12 @@ final class GamePanel {
    return;
   }
   update(target+" · команды отправлены");
-  timer.postDelayed(this::readReply,200);
- }
- private void readReply(){
-  if(closed||!awaiting)return;
-  try{
-   if(!ready()||SystemClock.elapsedRealtime()>=deadline){abort("Результат неизвестен. Проверь чат");return;}
-   ChatReply.Result result=log.read(response);
-   if(result==ChatReply.Result.BLOCK){abort(response.reason());return;}
-   if(!log.complete()){timer.postDelayed(this::readReply,230);return;}
-   boolean verified=response.succeeded();
-   awaiting=false;target=null;response=null;
-   host.js("completed("+run+","+serial+","+verified+")");
-  }catch(Exception e){abort("Сессия изменилась или журнал недоступен");}
+  awaiting=false;target=null;pair=null;
+  host.js("completed("+run+","+serial+")");
  }
  void abort(String reason){
   if(closed)return;
-  boolean unknown=target!=null&&(awaiting||response!=null&&response.confirming()||stagedEditor!=null);
+  boolean unknown=target!=null&&(awaiting||pair!=null&&pair.confirming()||stagedEditor!=null);
   String msg=reason+(unknown?" · не повторяй команду до проверки чата":"");
   finish(msg);
   if(!terminal)host.toast(msg);
@@ -339,7 +297,7 @@ final class GamePanel {
   inputDeadline=opened+delay+Math.min(timeout,4500);
   if(!dev)inputDeadline=Math.min(inputDeadline,deadline);
   if(dev){old.addAll(links(root));card.action.setEnabled(false);}
-  else update(target+(response.confirming()?" · подтверждение":" · открываем чат"));
+  else update(target+(pair.confirming()?" · подтверждение":" · открываем чат"));
   Path path=new Path();path.moveTo(r.left+r.width()*x/100,r.top+r.height()*y/100);
   GestureDescription tap=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,70)).build();
   if(!service.dispatchGesture(tap,new AccessibilityService.GestureResultCallback(){
@@ -361,7 +319,7 @@ final class GamePanel {
  }
  private boolean viaKeyboard(String command){
   java.util.function.BooleanSupplier valid=()->!closed&&typing&&SystemClock.elapsedRealtime()<inputDeadline
-    &&game()!=null&&online()&&android.provider.Settings.canDrawOverlays(host)&&(dev||playing&&unchanged());
+    &&game()!=null&&online()&&android.provider.Settings.canDrawOverlays(host)&&(dev||playing);
   ChatInput.Result result=Build.VERSION.SDK_INT>=33
     ?AndroidEditor.send(service,previousEditor,input,command,valid):ChatInput.Result.WAIT;
   if(result==ChatInput.Result.WAIT)result=GuildKeys.sendCommand(opened,command,valid);
@@ -464,10 +422,10 @@ final class GamePanel {
   });
   wm.addView(box,layout);
  }
- void progress(String phase,String name,int index,int total,int success,int errors){
+ void progress(String phase,String name,int index,int total,int sentCount,int errors){
   if(dev||calibrating)return;
-  done=index;ok=success;missed=errors;
-  if(card!=null)card.progress(index,total,success,errors);
+  done=index;ok=sentCount;missed=errors;
+  if(card!=null)card.progress(index,total,sentCount,errors);
   if(!closed)update("Готово".equals(phase)?"Готово к запуску":name.isEmpty()?phase:name+" · "+phase);
  }
  private void show(){
@@ -492,7 +450,7 @@ final class GamePanel {
  }
  private void abortAndHide(){
   boolean cancel=!calibrating&&!dev;
-  boolean unknown=target!=null&&(awaiting||response!=null&&response.confirming()||stagedEditor!=null);
+  boolean unknown=target!=null&&(awaiting||pair!=null&&pair.confirming()||stagedEditor!=null);
   close();
   if(cancel)host.js(unknown?"queue?.stop('Остановлено · проверь чат перед повтором')":"queue?.stop()");
  }
@@ -531,7 +489,6 @@ final class GamePanel {
    }catch(RuntimeException ignored){}
    stagedEditor=null;
   }
-  if(log!=null)try{log.close();}catch(Exception ignored){}finally{log=null;}
   if(keep)return;
   service.detachPanel(this);
   hideCard();

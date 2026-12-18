@@ -91,31 +91,18 @@ final class Api {
   }finally{c.disconnect();}
  }
  JSONObject roster(String kind,String query,int only)throws Exception{
-  return roster(kind,query,only,null);
- }
- JSONObject roster(String kind,String query,int only,String actor)throws Exception{
   if(!kind.matches("name|tag|id")||query.isEmpty())throw new IOException();
   String t=token();
   JSONObject g=new JSONObject(request("guild/get?"+kind+"="+URLEncoder.encode(query,"UTF-8"),t));
   if(!query.equalsIgnoreCase(g.optString(kind,""))||g.getInt("id")<=0)throw new IOException();
   JSONArray members=g.getJSONArray("members");
   JSONObject live=new JSONObject();
-  int actorId=-1;
-  if(actor!=null){
-   for(int i=0;i<members.length();i++){
-    JSONObject m=members.getJSONObject(i),u=m.getJSONObject("user");
-    if(!actor.equalsIgnoreCase(u.getString("username")))continue;
-    if(!m.getString("status").matches("LEADER|DEPUTY|OFFICER"))throw new IOException("role");
-    actorId=u.getInt("id");
-   }
-   if(actorId<=0||actorId==only)throw new IOException("account");
-  }
   for(int i=0;i<members.length();i+=50){
    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
    StringBuilder ids=new StringBuilder();
    for(int j=i;j<Math.min(i+50,members.length());j++){
     int id=members.getJSONObject(j).getJSONObject("user").getInt("id");
-    if(only>0&&id!=only&&id!=actorId)continue;
+    if(only>0&&id!=only)continue;
     if(ids.length()>0)ids.append(',');
     ids.append(id);
    }
@@ -125,16 +112,7 @@ final class Api {
     JSONObject p=a.getJSONObject(j);live.put(p.getString("id"),p);
    }
   }
-  if(actor!=null){
-   JSONObject self=live.optJSONObject(String.valueOf(actorId));
-   if(self==null||!actor.equalsIgnoreCase(self.optString("username"))||
-     self.optJSONObject("guild")==null||self.getJSONObject("guild").optInt("id")!=g.getInt("id")||
-     self.optJSONObject("online")==null||!self.getJSONObject("online").optBoolean("value")||
-     self.getJSONObject("online").optString("game","").isEmpty())throw new IOException("session");
-   live.remove(String.valueOf(actorId));
-   g.put("actorGame",self.getJSONObject("online").getString("game"));
-  }
   state=t==null?"Онлайн · без токена":"API · с токеном";
-  return new JSONObject().put("actorGame",g.optString("actorGame")).put("id",g.getInt("id")).put("name",g.getString("name")).put("members",members).put("live",live);
+  return new JSONObject().put("id",g.getInt("id")).put("name",g.getString("name")).put("members",members).put("live",live);
  }
 }

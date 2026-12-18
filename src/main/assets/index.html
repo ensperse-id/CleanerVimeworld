@@ -65,21 +65,6 @@
 <small>Сначала попробуй с обычной клавиатурой. Если чат открылся, а доступа к полю нет, включи «Гильдия · команды», вернись сюда и выбери её. После игры нажми «Клавиатуры», чтобы вернуть обычную.</small>
 <button type=button id=keyChoice></button>
 </details>
-<div id=setupLog>
-<p><b>Журнал VimeWorld</b> нужен для проверки ника и ответов сервера.</p>
-<div id=folderHelp>
-<small>Нажми «Найти журнал». Если сверху написано VimeWorld, нажми внизу «Использовать эту папку» и подтверди доступ.</small>
-</div>
-<button type=button id=journalState onclick="Native.findLog()">Найти журнал</button>
-<small id=logFeedback role=status></small>
-<details id=manualLog>
-<summary>Открылась другая папка?</summary>
-<small>Нажми ☰ → VimeWorld. Папка игры во внутренней памяти</small>
-<code>Android/data/<wbr>com.vimeworld.launcher/<wbr>files/</code>
-<small>Для ручного выбора подойдёт latestlog.txt в папке VimeWorld или игровой latest.log.</small>
-<button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать файл вручную</button>
-</details>
-</div>
 <div id=setupCoords>
 <input type=hidden id=x><input type=hidden id=y>
 <button type=button id=calibrate onclick="pickChat()">Указать кнопку чата</button>
@@ -136,9 +121,9 @@
 <label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
 <label>Интервал, мс<input type=number id=delay min=500 max=60000 value=3000 required></label>
 <label>После открытия чата, мс<input type=number id=chat min=250 max=5000 value=900 required></label>
-<label>Ожидание ответа, с<input type=number id=timeout min=3 max=120 value=20 required></label>
+<label>Таймаут API и ввода, с<input type=number id=timeout min=3 max=120 value=20 required></label>
 </details>
-<details><summary>Журнал последнего запуска</summary><pre id=log></pre></details>
+<details><summary>Отчёт последнего запуска</summary><pre id=log></pre></details>
 <h2>Клавиатура команд</h2>
 <small>Если игра не даёт доступ к полю ввода, выбери клавиатуру «Гильдия · команды» в игровом чате.</small>
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
@@ -345,7 +330,7 @@ el('form').onsubmit=e=>{
   el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
   el('startGuild').textContent='Гильдия · '+el('guild').value.trim()+
    (el('bots').checked?' · Учитываем стандартные скины Алекс и Стива':'')
-  el('startInfo').textContent='Проверь очередь. После «Старт» в игре за каждым /g kick следует /guild confirm без ожидания запроса. Заверши другие действия гильдии заранее, иначе можно подтвердить их. Отменить исключение нельзя.'
+  el('startInfo').textContent='Проверь аккаунт, гильдию и сервер в игре. После «Старт» за каждым /g kick следует /guild confirm. Заверши другие действия гильдии заранее. Отчёт показывает отправку команд. Результат проверь в игре.'
   el('reviewQueue').onclick=()=>{
    if(!startDialog.open)return
    startDialog.close()
@@ -507,10 +492,6 @@ function permissionHelp(step){
  dialog.scrollTop=0
 }
 el('keyHelp').ontoggle=setupChanged
-function logFeedback(text){
- el('logFeedback').textContent=text
- setupChanged()
-}
 function setupChanged(){
  if(el('prepare').open&&el('keyHelp').open){
   const state=Native.keyStatus()
@@ -525,17 +506,14 @@ function setupChanged(){
  }
  const dialog=el('permissionHelp')
  if(dialog.open&&(dialog.dataset.step==='access'?access:overlay))dialog.close()
- const log=Native.journalChosen()
- el('journalState').textContent=log?'✓ Журнал подключён · найти заново':'Найти журнал'
- el('folderHelp').hidden=log
  const point=coordinatesReady()
  el('calibrate').disabled=!calibrating&&!(access&&overlay)
  el('calibrate').textContent=calibrating?'Отменить настройку':point?'✓ Кнопка чата · изменить':'Указать кнопку чата'
  el('chatHint').textContent=calibrating?'Вернись в MiniGames через недавние приложения. Дождись подсказки и коснись кнопки чата слева.':!access||!overlay?'Сначала включи панель и управление чатом.':point?'Положение сохранено.':'Вернись в игру с закрытым чатом. Когда появится подсказка, коснись кнопки чата слева. Команды не отправляются.'
- const complete=[access,overlay,log,point&&!calibrating].filter(Boolean).length
+ const complete=[access,overlay,point&&!calibrating].filter(Boolean).length
  const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
- const ready=complete===4&&limits
- el('setupHint').textContent=!limits?'Проверь лимит и задержки в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 4'
+ const ready=complete===3&&limits
+ el('setupHint').textContent=!limits?'Проверь лимит и задержки в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 3'
  if(ready){
   el('startError').hidden=true
   if(el('launchError'))el('launchError').hidden=true
@@ -555,13 +533,13 @@ function begin(id,guildName,rows){
  queue=new ReviewQueue(rows,{guild:id,max:rows.length,delay:+el('delay').value,timeout:+el('timeout').value*1000},{
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},
-  show(phase,name,i,n,errors,log,success,unverified){
+  show(phase,name,i,n,errors,log,sentCount){
    const line=phase==='Готово'?guildName+' #'+id+' · к исключению '+n:
-    phase+' · '+name+' '+i+'/'+n+' · исключено '+success+(unverified?' · без подтверждения '+unverified:'')+' · ошибок/пропусков '+errors
+    phase+' · '+name+' '+i+'/'+n+' · отправлено пар команд '+sentCount+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
    el('pause').disabled=!['Проверка','Интервал','Пауза'].includes(phase)
-   Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,success,errors)
+   Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,sentCount,errors)
   },
   finish(){
    lock(false);el('run').hidden=true
@@ -578,8 +556,8 @@ function begin(id,guildName,rows){
  })
  queue.show()
 }
-function completed(run,serial,verified){
- if(queue&&generation===run)queue.completed(serial,verified)
+function completed(run,serial){
+ if(queue&&generation===run)queue.completed(serial)
 }
 function checked(run,serial,data){
  if(!queue||generation!==run)return

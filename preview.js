@@ -5,8 +5,8 @@ function demo(){
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,journalChosen:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},findLog:help,chooseLog:help,kick:help,
-  gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
+  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},kick:help,
+  gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.lastReport||'',report:(line,j)=>window.lastReport=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   scanSkins(batch,json){
    JSON.parse(json).forEach((name,index)=>skinResult(batch,index,demoSkin(name)))
