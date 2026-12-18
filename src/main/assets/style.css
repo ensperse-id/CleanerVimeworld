@@ -155,11 +155,20 @@ footer{text-align:center;margin-top:12px}
 #restrictedHelp strong{display:block;color:#9edbff;margin-top:14px}
 #restrictedHelp p,#restrictedHelp small{margin:6px 0}
 #setupCard{padding:14px 16px;margin-top:12px}
-#setupCard button{margin-top:10px;color:#a6dcff}
+#setupCard button{margin-top:10px}
 #setupCard p{font-size:14px;margin:12px 0 6px}
 #setupCard small{margin:6px 0;line-height:1.5}
 #coordPair{display:flex;gap:12px;flex-wrap:wrap}
-#coordPair label{display:flex;align-items:center;gap:8px;flex:1}
+#coordPair label{display:flex;align-items:center;gap:5px;flex:1}
+#coordPair input{width:64px}
 #permissionSteps{margin:10px 0}
 #permissionHelp #later{background:transparent;color:#aec4df}
 #restrictedHelp:not([hidden]) + #permissionSteps{list-style:disc;padding-left:28px}
+
+#permissions{margin-top:10px;color:#abd9ff}
+#prepare #closeSetup{width:44px;min-width:44px;padding:0;background:transparent;font-size:28px;color:#abd9ff}
+#prepareTitle{font-size:19px;margin:6px 0}
+#doneSetup{background:#236cdf}
+#startError,#launchError{text-align:center;color:#ffd299;font-size:16px;font-weight:600}
+#startError[hidden],#launchError[hidden]{display:none}
+#setupHint{display:block;color:#a6dcff}

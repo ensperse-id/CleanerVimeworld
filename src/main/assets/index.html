@@ -46,29 +46,36 @@
 <label id=botToggle><input type=checkbox id=bots>Удалять ботов</label>
 <button id=botHelp type=button aria-label="Как проверяются скины?">?</button>
 </div>
-<button id=start>Начать чистку</button></form>
+<button id=start>Начать чистку</button>
+<button type=button id=permissions onclick="openSetup()">Настроить разрешения</button>
+<small id=startError role=alert hidden>Не настроено</small></form>
 <div id=run hidden><span id=progress></span><div>
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
-<template id=prepare>
+<dialog id=prepare aria-labelledby=prepareTitle>
+<div class=settingsBar><h2 id=prepareTitle>Настроить разрешения</h2>
+<button type=button id=closeSetup aria-label="Закрыть" onclick="el('prepare').close()">×</button></div>
 <section id=setupCard>
 <strong id=setupHint></strong>
-<button id=setupOverlay type=button onclick="permissionHelp('overlay')">Разрешить панель поверх игры</button>
-<button id=setupAccess type=button onclick="permissionHelp('access')">Включить управление чатом</button>
+<button type=button id=overlayState onclick="permissionHelp('overlay')">Панель поверх игры</button>
+<button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
 <div id=setupLog>
 <p><b>latest.log</b> — журнал VimeWorld. По нему проверяем твой ник и ответ сервера после исключения. Без него автоочистка недоступна.</p>
 <small>Если откроются «Недавние», нажми ☰ слева вверху → VimeWorld → .minecraft → logs → latest.log.</small>
-<button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать файл latest.log</button>
+<button type=button id=journalState onclick="Native.chooseLog()">Выбрать файл latest.log</button>
 </div>
 <div id=setupCoords>
 <p>Центр кнопки чата в игре, в процентах от левого верхнего угла</p>
-<div id=coordPair></div>
+<div id=coordPair><label>X, %<input type=number inputmode=decimal required id=x min=0.1 max=30 step=0.1></label>
+<label>Y, %<input type=number inputmode=decimal required id=y min=1 max=99 step=0.1></label>
+</div>
 <small>X от 0,1 до 30 % · Y от 1 до 99 %</small>
 </div>
 </section>
-<button id=confirm type=button disabled></button>
-</template>
+<small>Изменения сохраняются автоматически.</small>
+<button type=button id=doneSetup onclick="el('prepare').close()">Готово</button>
+</dialog>
 <dialog id=permissionHelp aria-labelledby=permissionTitle>
 <h2 id=permissionTitle></h2>
 <p id=permissionReason></p>
@@ -112,17 +119,11 @@
 <button onclick="Native.remove()">Удалить токен</button>
 <small>Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
 <details open><summary>Автоматизация</summary>
-<button type=button id=overlayState onclick="permissionHelp('overlay')">Панель поверх игры</button>
-<button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
-<button type=button id=journalState onclick="Native.chooseLog()">Выбрать файл latest.log</button>
-<small>☰ → VimeWorld → .minecraft → logs → latest.log. По журналу проверяем твой ник и ответы сервера. Читаем на устройстве без копирования.</small>
+<button type=button onclick="openSetup()">Настроить разрешения</button>
 <label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
 <label>Интервал, мс<input type=number id=delay min=500 max=60000 value=3000 required></label>
 <label>После открытия чата, мс<input type=number id=chat min=250 max=5000 value=900 required></label>
 <label>Ожидание ответа, с<input type=number id=timeout min=3 max=120 value=20 required></label>
-<small>Центр кнопки чата в горизонтальном окне, в процентах ширины и высоты от левого верхнего угла. Укажи обе координаты перед запуском.</small>
-<label>X, %<input type=number id=x min=0.1 max=30 step=0.1></label>
-<label>Y, %<input type=number id=y min=1 max=99 step=0.1></label>
 </details>
 <details><summary>Журнал последнего запуска</summary><pre id=log></pre></details>
 <h2>Клавиатура команд</h2>
@@ -245,14 +246,14 @@ function status(){
 }
 status();setInterval(()=>{
  status()
- if(!document.hidden&&(el('permissionHelp').open||el('options').open||el('setupHint')))setupChanged()
+ if(!document.hidden&&(el('permissionHelp').open||el('prepare').open))setupChanged()
 },1000)
 function valid(){
  return [...el('options').querySelectorAll('input')].every(x=>x.reportValidity())
 }
 function automatic(){
  if(!valid())return
- if(!el('x').value||!el('y').value){el('x').required=el('y').required=true;valid();el('x').required=el('y').required=false;return}
+ if(!coordinatesReady()||!Native.panelAllowed()||!Native.chatConnected()){openSetup();return}
  savePrefs()
  Native.automatic(+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000)
 }
@@ -269,39 +270,52 @@ function change(){if(queue)return;cancelSkins();Native.reset();
 }
 change()
 el('form').oninput=()=>{change();savePrefs()}
-el('options').oninput=e=>{
- const inline=el('inline'+e.target.id)
- if(inline){inline.value=e.target.value;setupChanged()}
- else change()
- savePrefs()
+el('options').oninput=()=>{change();savePrefs()}
+el('prepare').oninput=()=>{savePrefs();setupChanged()}
+function openSetup(){
+ setupChanged()
+ el('prepare').showModal()
+ el('prepare').scrollTop=0
+}
+function coordinatesReady(){
+ return ['x','y'].every(k=>el(k).validity.valid&&el(k).value)
+}
+function checkLaunch(error){
+ const ready=setupChanged()
+ error.hidden=ready
+ if(!ready)error.scrollIntoView({block:'nearest'})
+ return ready
+}
+el('start').onclick=e=>{
+ if(!checkLaunch(el('startError')))e.preventDefault()
 }
 const startDialog=el('startDialog')
 el('cancelStart').onclick=()=>startDialog.close()
 el('form').onsubmit=e=>{
  e.preventDefault()
  const starting=e.submitter===el('start')
- if(starting&&!valid()){optionsOpen();valid();return}
+ if(starting&&!checkLaunch(el('startError')))return
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
  const count=filters.length+Number(el('bots').checked)
  const min=[count,1,+el('num').value][el('mode').selectedIndex]
  if(!count||min>count||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
  if(starting){
   const state=Native.gameState()
+  if(state==='noService'){el('startError').hidden=false;return}
   const warning={
    missing:'Клиент VimeWorld не найден или отключён.',
-   noService:'Для автоочистки обязательно включи службу «Гильдия · проверка запроса» в специальных возможностях. Без неё приложение не сможет открыть чат и отправить команды.',
    notVisible:'Окно VimeWorld не видно. Игра может быть в фоне.',
    visible:''
   }[state]??'Не удалось проверить окно VimeWorld.'
   el('gameWarning').hidden=!warning
-  el('gameWarning').textContent=warning+(state==='noService'?'':' Откройте VimeWorld и зайдите на сервер MiniGames.')
+  el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
   el('startGuild').textContent='Гильдия · '+el('guild').value.trim()+
    (el('bots').checked?' · Учитываем стандартные скины Алекс и Стива':'')
-  el('startInfo').textContent='Сначала проверь очередь. После настройки доступа нажми «Запуск», чтобы открыть панель. Нажатие «Старт» в игре начнёт исключать игроков. Отменить исключение нельзя.'
+  el('startInfo').textContent='Сначала проверь очередь. Нажми «Запуск», чтобы открыть панель. Нажатие «Старт» в игре начнёт исключать игроков. Отменить исключение нельзя.'
   el('reviewQueue').onclick=()=>{
    if(!startDialog.open)return
    startDialog.close()
-   loadRoster(true,filters,min)
+   if(checkLaunch(el('startError')))loadRoster(true,filters,min)
   }
   startDialog.showModal()
   return
@@ -409,27 +423,18 @@ function showRoster(g,missing){
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
  if(clean&&rows.length){
-  el('list').append(el('prepare').content.cloneNode(true))
-  const btn=el('confirm')
+  const btn=document.createElement('button')
+  btn.type='button'
+  btn.id='confirm'
   btn.textContent='Запуск · '+rows.length
-  for(const key of ['x','y']){
-   const field=el(key).cloneNode()
-   field.id='inline'+key
-   field.value=el(key).value
-   field.inputMode='decimal'
-   const label=document.createElement('label')
-   label.append(key.toUpperCase()+' % ',field)
-   el('coordPair').append(label)
-   field.oninput=()=>{
-    el(key).value=field.value
-    savePrefs()
-    setupChanged()
-   }
-  }
-  setupChanged()
+  const error=document.createElement('small')
+  error.id='launchError'
+  error.setAttribute('role','alert')
+  error.hidden=true
+  error.textContent='Не настроено'
+  el('list').append(btn,error)
   btn.onclick=()=>{
-   setupChanged()
-   if(!btn.disabled)begin(g.id,g.name,rows)
+   if(checkLaunch(error))begin(g.id,g.name,rows)
   }
  }
 }
@@ -478,20 +483,19 @@ function setupChanged(){
  if(dialog.open&&(dialog.dataset.step==='access'?access:overlay))dialog.close()
  const log=Native.journalChosen()
  el('journalState').textContent=log?'✓ latest.log · заменить файл':'Выбрать файл latest.log'
- const btn=el('confirm')
- if(!btn)return
- const coords=['x','y'].every(k=>el(k).value&&el(k).validity.valid)
- el('setupOverlay').hidden=overlay
- el('setupAccess').hidden=access
- el('setupLog').hidden=log
- if(!coords||!el('setupCard').dataset.initialized)el('setupCoords').hidden=coords
- el('setupCard').dataset.initialized='1'
- btn.disabled=!(access&&overlay&&log&&coords)
- el('setupHint').textContent=btn.disabled?'Подготовка к запуску':'✓ Готово. Закрой чат в MiniGames'
+ const complete=[access,overlay,log,coordinatesReady()].filter(Boolean).length
+ const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
+ const ready=complete===4&&limits
+ el('setupHint').textContent=!limits?'Проверь лимит и задержки в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 4'
+ if(ready){
+  el('startError').hidden=true
+  if(el('launchError'))el('launchError').hidden=true
+ }
+ return ready
 }
 function lock(b){
  el('form').inert=b
- for(const id of ['go','start','gear'])el(id).disabled=b
+ for(const id of ['go','start','gear','permissions'])el(id).disabled=b
 }
 function begin(id,guildName,rows){
  cancelSkins()
