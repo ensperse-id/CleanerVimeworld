@@ -1,0 +1,35 @@
+package app.guild;
+import org.junit.Test;
+import static org.junit.Assert.*;
+public class GameEditorTest {
+ static class Field implements GameEditor.Port {
+  int inserts,enters;
+  String value;
+  boolean change,drop;
+  public String read(){return value;}
+  public boolean canSend(){return !(change&&inserts>0);}
+  public void insert(String command){inserts++;if(!drop)value+=command;}
+  public void enter(){enters++;}
+ }
+ @Test public void delayedConnectionAndDuplicate(){
+  Field f=new Field();GameEditor editor=new GameEditor();
+  assertEquals(ChatInput.Result.WAIT,editor.send(f,"/example"));
+  f.value=ChatInput.PADDING;
+  assertEquals(ChatInput.Result.SENT,editor.send(f,"/example"));
+  assertEquals(ChatInput.Result.BLOCKED,editor.send(f,"/example"));
+  assertEquals(1,f.inserts);assertEquals(1,f.enters);
+ }
+ @Test public void stopOrMissingReadback(){
+  for(boolean change:new boolean[]{true,false}){
+   Field f=new Field();f.value="";f.change=change;f.drop=!change;
+   GameEditor editor=new GameEditor();
+   for(int i=0;i<2;i++)assertEquals(ChatInput.Result.BLOCKED,editor.send(f,"/example"));
+   assertEquals(1,f.inserts);assertEquals(0,f.enters);
+  }
+ }
+ @Test public void preserveDraft(){
+  Field f=new Field();f.value="draft";
+  assertEquals(ChatInput.Result.BLOCKED,new GameEditor().send(f,"/example"));
+  assertEquals(0,f.inserts);
+ }
+}

@@ -7,34 +7,34 @@ import android.os.SystemClock;
 import android.text.InputType;
 
 public class GuildKeys extends InputMethodService {
- static java.lang.ref.WeakReference<GuildKeys> visible=new java.lang.ref.WeakReference<>(null);
+ static java.lang.ref.WeakReference<GuildKeys> connected=new java.lang.ref.WeakReference<>(null);
  static String pending;
- public void onDestroy(){if(visible.get()==this)visible.clear();super.onDestroy();}
+ public void onDestroy(){if(connected.get()==this)connected.clear();super.onDestroy();}
  // Only permit a newly opened, empty game editor. Never retry a partial write.
- static ChatInput.Result sendCommand(long after,String command){
-  GuildKeys ime=visible.get();
-  if(ime==null||ime.opened<after||!ime.isInputViewShown())return ChatInput.Result.WAIT;
+ static ChatInput.Result sendCommand(long after,String command,java.util.function.BooleanSupplier valid){
+  GuildKeys ime=connected.get();
+  if(ime==null||ime.opened<after)return ChatInput.Result.WAIT;
   EditorInfo info=ime.getCurrentInputEditorInfo();
   if(info==null||!Main.GAME.equals(info.packageName)||!plainText(info))return ChatInput.Result.BLOCKED;
   InputConnection connection=ime.getCurrentInputConnection();
   if(connection==null)return ChatInput.Result.WAIT;
   ExtractedText t=connection.getExtractedText(new ExtractedTextRequest(),0);
   if(t==null||t.text==null)return ChatInput.Result.WAIT;
-  boolean gameField=ChatInput.FIELD.equals(ime.gameField(info));
+  boolean gameField=ChatInput.FIELD.equals(gameField(ime,info));
   if(t.startOffset!=0||!ChatInput.empty(t.text,gameField,t.selectionStart,t.selectionEnd))return ChatInput.Result.BLOCKED;
   String before=t.text.toString();
-  if(!connection.commitText(command,1))return ChatInput.Result.BLOCKED;
+  if(!valid.getAsBoolean()||!connection.commitText(command,1))return ChatInput.Result.BLOCKED;
   t=connection.getExtractedText(new ExtractedTextRequest(),0);
   if(t==null||t.startOffset!=0||!ChatInput.written(before,t.text,command)||
-    ime.getCurrentInputConnection()!=connection)return ChatInput.Result.BLOCKED;
+    ime.getCurrentInputConnection()!=connection||!valid.getAsBoolean())return ChatInput.Result.BLOCKED;
   if(gameField){
    return connection.performEditorAction(EditorInfo.IME_ACTION_DONE)?ChatInput.Result.SENT:ChatInput.Result.BLOCKED;
   }
   ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
   return ChatInput.Result.SENT;
  }
- private String gameField(EditorInfo info){
-  try{return getPackageManager().getResourcesForApplication(Main.GAME).getResourceName(info.fieldId);}
+ static String gameField(android.content.Context context,EditorInfo info){
+  try{return context.getPackageManager().getResourcesForApplication(Main.GAME).getResourceName(info.fieldId);}
   catch(Exception unavailable){return "";}
  }
  long opened;
@@ -42,7 +42,16 @@ public class GuildKeys extends InputMethodService {
  static boolean confirming,baseline;
  int epoch;
  static long token;
- public void onFinishInputView(boolean finishing){visible.clear();epoch++;super.onFinishInputView(finishing);}
+ public void onStartInput(EditorInfo info,boolean restarting){
+  super.onStartInput(info,restarting);
+  opened=SystemClock.elapsedRealtime();
+  connected=new java.lang.ref.WeakReference<>(this);
+ }
+ public void onFinishInput(){
+  if(connected.get()==this)connected.clear();
+  epoch++;super.onFinishInput();
+ }
+ public void onFinishInputView(boolean finishing){epoch++;super.onFinishInputView(finishing);}
  static void prepare(String n){
   token++;baseline=false;confirming=false;pending=n; until=SystemClock.elapsedRealtime()+60000;
  }
@@ -68,7 +77,7 @@ public class GuildKeys extends InputMethodService {
   row.addView(b,new LinearLayout.LayoutParams(0,-2,1));return b;
  }
  public void onStartInputView(EditorInfo info,boolean restarting){
-  super.onStartInputView(info,restarting);visible=new java.lang.ref.WeakReference<>(this);opened=SystemClock.elapsedRealtime();update();
+  super.onStartInputView(info,restarting);update();
   if(!allowed()||Prompt.active==null)return;
   final int session=++epoch;
   final long key=token;
@@ -102,7 +111,7 @@ public class GuildKeys extends InputMethodService {
   if(panel==null)return;
   EditorInfo e=getCurrentInputEditorInfo();
   note.setText("Приложение • "+(e==null?"—":e.packageName));
-  insert.setEnabled(allowed());if(allowed()&&confirming)note.setText("Только если сервер запросил подтверждение после кика "+pending);
+  insert.setVisibility(allowed()?View.VISIBLE:View.GONE);if(allowed()&&confirming)note.setText("Только если сервер запросил подтверждение после кика "+pending);
   insert.setText(allowed()?(confirming?"/guild confirm":"/g kick "+pending):"Нет команды");
  }
  void put(){

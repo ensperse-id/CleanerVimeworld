@@ -3,6 +3,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PanelVisibilityTest {
+ @Test public void reattachOnlyBeforeStart(){
+  assertTrue(PanelVisibility.mayReattach(false,false,false,false));
+  assertFalse(PanelVisibility.mayReattach(true,false,false,false));
+  assertFalse(PanelVisibility.mayReattach(false,true,false,false));
+  assertFalse(PanelVisibility.mayReattach(false,false,true,false));
+  assertFalse(PanelVisibility.mayReattach(false,false,false,true));
+ }
  @Test public void ordinaryEntryNeedsNoQueueOrCalibration(){
   PanelVisibility p=new PanelVisibility();
   assertFalse(p.showIdle(-1,true,false));

@@ -238,6 +238,11 @@ footer{text-align:center;margin-top:12px}
 <strong id=setupHint></strong>
 <button type=button id=overlayState onclick="permissionHelp('overlay')">Панель поверх игры</button>
 <button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
+<details id=keyHelp>
+<summary>Клавиатура для игры</summary>
+<small>Сначала попробуй с обычной клавиатурой. Если чат открылся, а доступа к полю нет, включи «Гильдия · команды», вернись сюда и выбери её. После игры нажми «Клавиатуры», чтобы вернуть обычную.</small>
+<button type=button id=keyChoice></button>
+</details>
 <div id=setupLog>
 <p><b>Журнал VimeWorld</b> нужен для проверки ника и ответов сервера.</p>
 <div id=folderHelp>
@@ -332,7 +337,7 @@ footer{text-align:center;margin-top:12px}
    if(bots)window.sample.live[user].skin=demoSkin(window.sample.live[user].username)
    const g=window.sample
    checked(run,serial,JSON.stringify({...g,live:{[user]:g.live[user]}}))
-  },reset(){},save(){},keyboard:help,access:help,
+  },reset(){},save(){},keyStatus:()=>0,pickKeys:help,keyboard:help,access:help,
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)
@@ -916,11 +921,17 @@ function permissionHelp(step){
  dialog.showModal()
  dialog.scrollTop=0
 }
+el('keyHelp').ontoggle=setupChanged
 function logFeedback(text){
  el('logFeedback').textContent=text
  setupChanged()
 }
 function setupChanged(){
+ if(el('prepare').open&&el('keyHelp').open){
+  const state=Native.keyStatus()
+  el('keyChoice').textContent=['Включить клавиатуру','Выбрать клавиатуру','✓ Выбрана · сменить'][state]
+  el('keyChoice').onclick=()=>state?Native.pickKeys():Native.keyboard()
+ }
  const access=Native.chatConnected(),overlay=Native.panelAllowed()
  for(const [id,title,ok] of [['accessState','Управление чатом',access],['overlayState','Панель поверх игры',overlay]]){
   const button=el(id)
@@ -955,7 +966,7 @@ function begin(id,guildName,rows){
  const run=++generation
  if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
  lock(true);el('list').replaceChildren();el('run').hidden=false
- el('msg').textContent='Вернись в игру через недавние приложения и нажми Старт'
+ el('msg').textContent='Нажми «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'
  queue=new ReviewQueue(rows,{guild:id,max:rows.length,delay:+el('delay').value,timeout:+el('timeout').value*1000},{
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},

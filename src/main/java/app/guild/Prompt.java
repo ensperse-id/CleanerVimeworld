@@ -18,7 +18,10 @@ import java.util.function.IntConsumer;
 public class Prompt extends AccessibilityService {
  static volatile Prompt active;
  GamePanel panel;
- static boolean lastWasGame;
+ private long lastGame;
+ boolean recentlyInGame(){
+  return lastGame>0&&android.os.SystemClock.elapsedRealtime()-lastGame<120000;
+ }
  private final PanelVisibility visibility=new PanelVisibility();
  private final Handler timer=new Handler(Looper.getMainLooper());
  private final Runnable refresh=this::refreshIdle;
@@ -53,7 +56,8 @@ public class Prompt extends AccessibilityService {
   try{
    AccessibilityNodeInfo root=GamePanel.gameRoot(this,true);
    int window=root==null?-1:root.getWindowId();
-   if(idleWindow!=window)hideIdle();
+   if(root!=null)lastGame=android.os.SystemClock.elapsedRealtime();
+   if(idleWindow!=window||idle!=null&&!idle.isAttachedToWindow())hideIdle();
    if(visibility.showIdle(window,android.provider.Settings.canDrawOverlays(this),panel!=null)){
     if(idle==null){
      OverlayCard bubble=new OverlayCard(this,false,v->openUtility(),v->hideForVisit(window));
@@ -67,7 +71,8 @@ public class Prompt extends AccessibilityService {
    }else hideIdle();
    if(window>=0)schedule(500);
    else if(retries>0){retries--;schedule(300);}
-  }catch(RuntimeException e){hideIdle();}
+   else if(recentlyInGame())schedule(1500);
+  }catch(RuntimeException e){hideIdle();schedule(1500);}
  }
  private void openUtility(){
   try{
@@ -81,7 +86,16 @@ public class Prompt extends AccessibilityService {
   boolean windowChanged=e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
   boolean gameEvent=Main.GAME.contentEquals(String.valueOf(e.getPackageName()));
   if(windowChanged&&e.getPackageName()!=null&&!getPackageName().contentEquals(e.getPackageName())){
-   lastWasGame=gameEvent&&GamePanel.isGame(getRootInActiveWindow());
+   AccessibilityNodeInfo root=getRootInActiveWindow();
+   if(gameEvent&&GamePanel.isGame(root))lastGame=android.os.SystemClock.elapsedRealtime();
+   else if(!gameEvent&&root!=null&&e.getPackageName().equals(root.getPackageName())
+     &&!"com.android.systemui".contentEquals(e.getPackageName())
+     &&!String.valueOf(e.getClassName()).toLowerCase(java.util.Locale.ROOT).contains("recents")){
+    for(android.view.accessibility.AccessibilityWindowInfo w:getWindows()){
+     if(w.isFocused()&&w.getId()==root.getWindowId()&&w.getType()==android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)
+      lastGame=0;
+    }
+   }
   }
   if(gameEvent)retries=8;
   if(panel!=null){panel.event(e);return;}

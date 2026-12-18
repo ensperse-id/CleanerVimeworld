@@ -15,7 +15,7 @@ function demo(){
    if(bots)window.sample.live[user].skin=demoSkin(window.sample.live[user].username)
    const g=window.sample
    checked(run,serial,JSON.stringify({...g,live:{[user]:g.live[user]}}))
-  },reset(){},save(){},keyboard:help,access:help,
+  },reset(){},save(){},keyStatus:()=>0,pickKeys:help,keyboard:help,access:help,
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)

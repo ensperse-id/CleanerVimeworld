@@ -7,6 +7,7 @@ import android.os.Build;
 import android.provider.DocumentsContract;
 import org.json.*;
 import android.view.*;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import android.text.InputType;
 import android.net.*;
@@ -201,7 +202,34 @@ public class Main extends Activity {
   if(Prompt.active==null||!overlayAllowed()){js("queue?.stop()");return;}
   panel=new GamePanel(this,Prompt.active,dev,x,y,delay,timeout);
   panel.waitForGame();
-  toast("Вернись в уже открытую игру через недавние приложения");
+  if(dev)returnToGame();
+ }
+ void returnToGame(){
+  Prompt service=Prompt.active;
+  if(service==null||panel==null||panel.isClosed())return;
+  try{
+   if(service.recentlyInGame()&&moveTaskToBack(true)){
+    GamePanel task=panel;
+    view.postDelayed(()->{
+     if(panel!=task||task.isClosed()||Prompt.active!=service)return;
+     try{if(GamePanel.visible(service))return;}catch(RuntimeException ignored){}
+     toast("Выбери открытую игру VimeWorld в недавних приложениях");
+    },1800);
+    return;
+   }
+   if(hasWindowFocus()&&service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)){
+    toast("Выбери окно VimeWorld");return;
+   }
+  }catch(RuntimeException ignored){}
+  toast("Вернись в VimeWorld через недавние приложения");
+ }
+ int keyboardState(){
+  ComponentName keys=new ComponentName(this,GuildKeys.class);
+  String id=android.provider.Settings.Secure.getString(getContentResolver(),android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+  if(id!=null&&keys.equals(ComponentName.unflattenFromString(id)))return 2;
+  for(android.view.inputmethod.InputMethodInfo info:getSystemService(InputMethodManager.class).getEnabledInputMethodList())
+   if(keys.equals(info.getComponent()))return 1;
+  return 0;
  }
  void openPage(String page){
   if(!GamePanel.official(page))return;
@@ -261,6 +289,8 @@ public class Main extends Activity {
    });
   }
   @JavascriptInterface public void access(){runOnUiThread(()->startActivityForResult(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),ACCESS));}
+  @JavascriptInterface public int keyStatus(){return keyboardState();}
+  @JavascriptInterface public void pickKeys(){runOnUiThread(()->getSystemService(InputMethodManager.class).showInputMethodPicker());}
   @JavascriptInterface public void keyboard(){runOnUiThread(()->startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));}
   @JavascriptInterface public void reset(){runOnUiThread(GuildKeys::clear);}
   @JavascriptInterface public String status(){return api.status();}
@@ -277,8 +307,7 @@ public class Main extends Activity {
     closePanel();
     panel=new GamePanel(Main.this,service,false,0,0,0,0);
     panel.calibrate();
-    toast("Вернись в игру через недавние приложения и коснись кнопки чата");
-    if(Prompt.lastWasGame)moveTaskToBack(true);
+    returnToGame();
    });
   }
   @JavascriptInterface public void cancelCalibration(){
@@ -325,7 +354,7 @@ public class Main extends Activity {
     try{panel.approve(guild,new JSONArray(approved));}
     catch(Exception e){panel.stop();return;}
     // Only background our own task. Never start or recreate a game activity.
-    if(Prompt.lastWasGame)moveTaskToBack(true);
+    returnToGame();
    });return true;
   }
   @JavascriptInterface public void kick(int run,int serial,int user,String name){

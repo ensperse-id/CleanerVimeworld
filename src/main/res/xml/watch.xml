@@ -1,3 +1,3 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
  android:accessibilityFeedbackType="feedbackGeneric" android:canTakeScreenshot="true" android:canRetrieveWindowContent="true" android:canPerformGestures="true"
- android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows" android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged" android:notificationTimeout="100" />
+ android:accessibilityFlags="flagInputMethodEditor|flagReportViewIds|flagRetrieveInteractiveWindows" android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged" android:notificationTimeout="100" />
