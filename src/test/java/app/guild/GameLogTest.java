@@ -1,0 +1,53 @@
+package app.guild;
+
+import java.io.*;
+import java.nio.file.*;
+import org.junit.*;
+import static org.junit.Assert.*;
+import static app.guild.ChatReply.Result.*;
+
+public class GameLogTest {
+ private Path file;
+ private GameLog log;
+ private static final String PREFIX="[18:22:30] [Client thread/INFO]: ";
+ private void append(String s)throws IOException{
+  Files.write(file,s.getBytes("UTF-8"),StandardOpenOption.APPEND);
+ }
+ private void message(String s)throws IOException{append(PREFIX+"[CHAT] "+s+"\n");}
+ @Before public void setup()throws IOException{
+  file=Files.createTempFile("example",".log");
+  append(PREFIX+"Setting user: Owner\n");
+  message(ChatReply.REQUEST);message(ChatReply.WARNING);
+  log=new GameLog(new FileInputStream(file.toFile()));
+ }
+ @After public void cleanup()throws IOException{log.close();Files.delete(file);}
+ @Test public void twoSeparateCommands()throws Exception{
+  assertEquals("Owner",log.account);
+  for(String nick:new String[]{"First","Second"}){
+   assertEquals(WAIT,log.read(null));
+   ChatReply reply=new ChatReply(log.account,nick);
+   assertEquals(WAIT,log.read(reply));
+   message(ChatReply.REQUEST);
+   assertEquals(WAIT,log.read(reply));
+   message(ChatReply.WARNING);
+   assertEquals(CONFIRM,log.read(reply));
+   assertEquals(WAIT,log.read(null));
+   message("Вы исключили "+nick+" из гильдии!");
+   assertEquals(SUCCESS,log.read(reply));
+  }
+ }
+ @Test public void unrelatedPrompt()throws Exception{
+  message(ChatReply.REQUEST);assertEquals(BLOCK,log.read(null));
+ }
+ @Test public void partialRecord()throws Exception{
+  append(PREFIX+"[CHAT] "+ChatReply.REQUEST);
+  assertEquals(WAIT,log.read(null));assertFalse(log.complete());
+  append("\n");assertEquals(BLOCK,log.read(null));
+ }
+ @Test(expected=IOException.class) public void switchAccount()throws Exception{
+  append(PREFIX+"Setting user: Another\n");log.read(null);
+ }
+ @Test(expected=IOException.class) public void rotated()throws Exception{
+  Files.write(file,new byte[0]);log.read(null);
+ }
+}

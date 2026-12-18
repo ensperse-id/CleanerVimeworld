@@ -12,7 +12,14 @@ import java.util.function.IntConsumer;
 public class Prompt extends AccessibilityService {
  static volatile Prompt active;
  GamePanel panel;
- public void onAccessibilityEvent(AccessibilityEvent e){if(panel!=null)panel.event(e);}
+ static boolean lastWasGame;
+ public void onAccessibilityEvent(AccessibilityEvent e){
+  if(e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&e.getPackageName()!=null&&
+    !getPackageName().contentEquals(e.getPackageName())){
+   lastWasGame=Main.GAME.contentEquals(e.getPackageName())&&GamePanel.isGame(getRootInActiveWindow());
+  }
+  if(panel!=null)panel.event(e);
+ }
  public void onInterrupt(){if(panel!=null)panel.stop();}
  protected void onServiceConnected(){active=this;}
  public void onDestroy(){onInterrupt();active=null;super.onDestroy();}

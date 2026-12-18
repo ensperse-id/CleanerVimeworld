@@ -11,7 +11,7 @@ public class GuildKeys extends InputMethodService {
  static String pending;
  public void onDestroy(){if(visible.get()==this)visible.clear();super.onDestroy();}
  // Only permit a newly opened, empty game editor. Never retry a partial write.
- static boolean sendDev(long after){
+ static boolean sendCommand(long after,String command){
   GuildKeys ime=visible.get();
   if(ime==null||ime.opened<after||!ime.isInputViewShown())return false;
   EditorInfo info=ime.getCurrentInputEditorInfo();
@@ -20,9 +20,9 @@ public class GuildKeys extends InputMethodService {
   if(connection==null)return false;
   ExtractedText t=connection.getExtractedText(new ExtractedTextRequest(),0);
   if(t==null||t.text==null||t.startOffset!=0||t.text.length()!=0)return false;
-  if(!connection.commitText("/api dev",1))return false;
+  if(!connection.commitText(command,1))return false;
   t=connection.getExtractedText(new ExtractedTextRequest(),0);
-  if(t==null||t.startOffset!=0||!"/api dev".contentEquals(String.valueOf(t.text))||
+  if(t==null||t.startOffset!=0||!command.contentEquals(String.valueOf(t.text))||
     ime.getCurrentInputConnection()!=connection)return false;
   ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
   return true;

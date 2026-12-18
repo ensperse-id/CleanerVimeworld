@@ -1,0 +1,62 @@
+package app.guild;
+
+import java.util.regex.*;
+
+// Only complete, newly appended client log records are consumed. Never search
+// for a substring inside player chat or persist any message.
+final class ChatReply {
+ enum Result { WAIT, CONFIRM, SUCCESS, BLOCK }
+ static final String REQUEST="Для подтверждения действия напишите /guild confirm";
+ static final String WARNING="Осторожно! Это действие нельзя отменить!";
+ private static final Pattern RECORD=Pattern.compile("^(?:\\d{4}-\\d{2}-\\d{2} )?\\[?\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d+)?\\]? (?:\\[(?:Client thread|Render thread|main)/INFO\\]: |\\[CLIENT\\] \\[INFO\\] )(.*)$",Pattern.CASE_INSENSITIVE);
+ private static final Pattern USER=Pattern.compile("Setting user: ([a-zA-Zа-яА-ЯёЁ0-9_]{1,32})");
+ static String record(String line){
+  Matcher m=RECORD.matcher(line);
+  return m.matches()?m.group(1).replaceAll("§[0-9A-FK-ORa-fk-or]","").trim():"";
+ }
+ static String account(String record){
+  Matcher m=USER.matcher(record);
+  return m.matches()?m.group(1):null;
+ }
+ static boolean sessionChange(String s){
+  return s.startsWith("Setting user:")||s.startsWith("Connecting to ")||s.startsWith("Disconnected")||
+   s.startsWith("Stopping!")||s.startsWith("Stopping client")||s.startsWith("Lost connection")||
+   s.startsWith("Connecting with ")||s.startsWith("Changing server")||s.startsWith("Kicked ");
+ }
+ private final Pattern success;
+ private boolean requested,confirmed,finished;
+ ChatReply(String actor,String target){
+  String name=Pattern.quote(target);
+  success=Pattern.compile("(?:(?:Вы исключили|"+Pattern.quote(actor)+" исключил(?:а)?) (?:игрока )?"+name+
+   " из гильдии|(?:Игрок )?"+name+" (?:был )?исключ[её]н из гильдии)[.!]?",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+ }
+ private Result block(){finished=true;return Result.BLOCK;}
+ Result read(String line){
+  if(finished)return record(line).startsWith("[CHAT] ")?Result.BLOCK:Result.WAIT;
+  String s=record(line);
+  if(sessionChange(s))return block();
+  if(!s.startsWith("[CHAT] ")){
+   if(requested&&line.trim().equals(WARNING))s="[CHAT] "+WARNING;
+   else return Result.WAIT;
+  }
+  String msg=s.substring(7).replaceFirst("^(?:Гильдия > |\\[Гильдия\\] |VimeWorld > )","").trim();
+  if(msg.equals(REQUEST)||msg.equals(REQUEST+" "+WARNING)){
+   if(requested||confirmed)return block();
+   requested=true;
+   if(msg.equals(REQUEST))return Result.WAIT;
+   msg=WARNING;
+  }
+  if(msg.equals(WARNING)){
+   if(!requested||confirmed)return block();
+   requested=false;confirmed=true;return Result.CONFIRM;
+  }
+  if(success.matcher(msg).matches()){
+   if(requested)return block();
+   finished=true;return Result.SUCCESS;
+  }
+  if(requested||msg.contains("/guild confirm")||msg.contains("/g confirm")||
+    msg.contains("из гильдии")||msg.contains("нет прав")||msg.contains("недостаточно прав")||
+    msg.contains("не состоит в гильдии")||msg.contains("не найден")||msg.contains("не можете исключить"))return block();
+  return Result.WAIT;
+ }
+}

@@ -50,3 +50,23 @@ delete p.ranks;check(0)
 p.ranks=['VIP'];delete p.prime;check(0)
 r.protectOfficer=false;m.status='LEADER';p.prime=false;check(0)
 console.log('donation exclusions OK')
+p.prime=false;p.rank='PLAYER';p.ranks=['PLAYER'];m.status='MEMBER'
+r.bots=true;r.filters=[];r.min=1
+for(const skin of ['alex','steve']){
+ p.skin=skin;check(1)
+ assert.equal(select(g,r,15*86400)[0].skin,skin)
+ r.keep=['test'];check(0);r.keep=[]
+ p.online.value=true;check(0);p.online.value=false
+ m.status='LEADER';check(0);m.status='MEMBER'
+ r.protectedRanks=['PLAYER'];check(0);r.protectedRanks=[]
+}
+p.skin='custom';check(0)
+r.filters=[[0,14]];check(1)
+r.min=2;check(0);p.skin='alex';check(1)
+p.skin='unknown';check(0);r.min=1;check(0)
+delete p.skin;check(0)
+assert.equal(select(g,r,15*86400,true).length,1)
+r.filters=[[0,30]];r.min=2
+assert.equal(select(g,r,15*86400,true).length,0)
+r.bots=false;r.min=1;p.skin='steve';check(0)
+console.log('skin criteria OK')

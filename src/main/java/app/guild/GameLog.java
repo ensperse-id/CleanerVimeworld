@@ -1,0 +1,75 @@
+package app.guild;
+
+import android.content.ContentResolver;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import java.io.*;
+
+
+final class GameLog implements Closeable {
+ static final String AUTHORITY="com.vimeworld.launcher.scoped.gamefolder";
+ private final FileInputStream stream;
+ private final ByteArrayOutputStream partial=new ByteArrayOutputStream();
+ String account;
+ private boolean live;
+
+ GameLog(ContentResolver resolver,Uri uri)throws IOException{
+  this(open(resolver,uri));
+ }
+ private static FileInputStream open(ContentResolver resolver,Uri uri)throws IOException{
+  if(uri==null||!"content".equals(uri.getScheme())||!AUTHORITY.equals(uri.getAuthority()))throw new IOException();
+  ParcelFileDescriptor fd=resolver.openFileDescriptor(uri,"r");
+  if(fd==null)throw new IOException();
+  return new ParcelFileDescriptor.AutoCloseInputStream(fd);
+ }
+ GameLog(FileInputStream input)throws IOException{
+  stream=input;
+  try{
+   long size=stream.getChannel().size();
+   if(size<=0||size>64L*1024*1024)throw new IOException();
+   read(null);
+   if(account==null)throw new IOException("account");
+   if(!complete())throw new IOException("partial");
+   live=true;
+  }catch(IOException|RuntimeException e){close();throw e;}
+ }
+ ChatReply.Result read(ChatReply reply)throws IOException{
+  long left=stream.getChannel().size()-stream.getChannel().position();
+  if(left<0||live&&left>262144)throw new IOException();
+  ChatReply.Result result=ChatReply.Result.WAIT;
+  byte[] bytes=new byte[8192];
+  while(left>0){
+   int n=stream.read(bytes,0,(int)Math.min(left,bytes.length));
+   if(n<=0)throw new EOFException();
+   left-=n;
+   for(int i=0;i<n;i++){
+    if(bytes[i]!='\n'){
+     if(partial.size()>65536)throw new IOException();
+     partial.write(bytes[i]);continue;
+    }
+    String line=partial.toString("UTF-8").replace("\r","");partial.reset();
+    String s=ChatReply.record(line);
+    if(!live){
+     String name=ChatReply.account(s);
+     if(name!=null)account=name;
+     continue;
+    }
+    if(ChatReply.sessionChange(s))throw new IOException("session");
+    // A prompt outside our own pending command always cancels the run.
+    if(reply==null&&(s.contains("/guild confirm")||s.contains("/g confirm")||
+       s.contains(ChatReply.WARNING)||s.contains("из гильдии")))return ChatReply.Result.BLOCK;
+    if(reply!=null){
+     ChatReply.Result next=reply.read(line);
+     if(next!=ChatReply.Result.WAIT){
+      if(result!=ChatReply.Result.WAIT||next==ChatReply.Result.BLOCK)return ChatReply.Result.BLOCK;
+      result=next;
+     }
+    }
+   }
+  }
+  if(result!=ChatReply.Result.WAIT&&!complete())return ChatReply.Result.BLOCK;
+  return result;
+ }
+ boolean complete(){return partial.size()==0;}
+ public void close()throws IOException{stream.close();}
+}

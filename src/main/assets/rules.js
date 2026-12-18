@@ -18,9 +18,10 @@ function donationKey(user){
  if(!paid.size)return user.ranks.length===1&&user.rank==='PLAYER'?'PLAYER':null
  return [...paid].sort().join('+')
 }
-function select(g,r,now){
+function standardSkin(skin){return skin==='alex'||skin==='steve'}
+function select(g,r,now,planSkins=false){
  const rows=[]
- if(!r.filters.length||g.self!=null&&!g.members.some(m=>m.user.id===g.self))return rows
+ if((!r.filters.length&&!r.bots)||g.self!=null&&!g.members.some(m=>m.user.id===g.self))return rows
  for(const m of g.members){
   const u=m.user,p=g.live[u?.id]
   if(!Number.isSafeInteger(u?.id)||u.id<=0||typeof u.username!=="string")continue
@@ -42,7 +43,15 @@ function select(g,r,now){
   for(const [i,n,label] of r.filters){
    if(i===0||i===4?values[i]>=n:values[i]<n)hits.push(label+' '+n+' (факт '+values[i]+')')
   }
-  if(hits.length>=r.min)rows.push({id:u.id,name:u.username,role:m.status,donation,hits})
+  if(r.bots){
+   if(planSkins){
+    if(hits.length+1<r.min)continue
+   }else if(standardSkin(p.skin)){
+    hits.push('Стандартный скин · '+(p.skin==='alex'?'Алекс':'Стив'))
+   }else if(p.skin!=='custom')continue
+  }
+  if(hits.length>=r.min||r.bots&&planSkins)
+   rows.push({id:u.id,name:u.username,role:m.status,donation,hits,skin:r.bots?p.skin:undefined})
  }
  return rows
 }

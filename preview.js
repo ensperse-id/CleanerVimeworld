@@ -1,12 +1,18 @@
 const fs=require('fs')
 const read=name=>fs.readFileSync('src/main/assets/'+name,'utf8')
 function demo(){
+ const demoSkin=name=>({SnowPeak:'alex',RiverFox:'steve',Storm:'alex'})[name]||'custom'
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
+  setup:()=> 'preview',overlayPermission:help,chooseLog:help,kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
-  recheck(id,user,run,serial){
+  scanSkins(batch,json){
+   JSON.parse(json).forEach((name,index)=>skinResult(batch,index,demoSkin(name)))
+  },
+  recheck(id,user,run,serial,bots){
+   if(bots)window.sample.live[user].skin=demoSkin(window.sample.live[user].username)
    const g=window.sample
    checked(run,serial,JSON.stringify({...g,live:{[user]:g.live[user]}}))
   },reset(){},save(){},keyboard:help,access:help,

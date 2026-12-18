@@ -1,6 +1,45 @@
 const assert=require('node:assert/strict')
 const Queue=require('./src/main/assets/queue')
-const {KickTransaction:Kick}=Queue
+class KickTransaction {
+ constructor(row,session,timeout){
+  this.row=row
+  this.session={...session}
+  this.timeout=timeout
+  this.state='ready'
+ }
+ same(s){
+  const a=this.session
+  return s&&a.account&&s.account===a.account&&s.server==='MiniGames'&&a.server===s.server&&
+    a.guild>0&&a.guild===s.guild&&s.connected===true&&s.foreground===true
+ }
+ stop(){
+  if(this.state!=='success')this.state='blocked'
+  return null
+ }
+ begin(s,sequence,now){
+  if(this.state!=='ready'||!this.same(s)||!Number.isSafeInteger(sequence)||
+     !/^[a-zA-Zа-яА-ЯёЁ0-9_]{1,32}$/.test(this.row.name))return this.stop()
+  this.state='sent'
+  this.sequence=sequence
+  this.deadline=now+this.timeout
+  return '/g kick '+this.row.name
+ }
+ receive(s,event,now){
+  if(!['sent','confirmed'].includes(this.state)||!this.same(s)||now>=this.deadline)return this.stop()
+  if(!Number.isSafeInteger(event.sequence))return this.stop()
+  if(event.sequence<=this.sequence||event.source==='player')return null
+  if(event.source!=='system'||event.target!==this.row.id||event.action!=='kick')return this.stop()
+  this.sequence=event.sequence
+  if(event.result==='success'){this.state='success';return null}
+  if(this.state!=='sent'||event.result!=='prompt'||
+   event.text!==KickTransaction.prompt)return this.stop()
+  this.state='confirmed'
+  this.deadline=now+this.timeout
+  return '/guild confirm'
+ }
+}
+KickTransaction.prompt='Для подтверждения действия напишите /guild confirm\nОсторожно! Это действие нельзя отменить!'
+const Kick=KickTransaction
 const rows=[1,2,3].map(id=>({id,role:'MEMBER',donation:'PLAYER',name:'User'+id,hits:['Вклад < 50']}))
 const s={account:7,guild:22,server:'MiniGames',connected:true,foreground:true}
 const prompt={sequence:5,target:1,source:'system',action:'kick',result:'prompt',text:Kick.prompt}
@@ -40,14 +79,17 @@ assert.equal(duplicate.receive(s,{...prompt,sequence:6},2),null)
 assert.equal(duplicate.state,'blocked')
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 async function test(){
- let calls=[],finished=0
+ let calls=[],kicks=[],finished=0
  const create=()=>new Queue(rows,{guild:22,max:2,delay:5,timeout:80},{
-  check:(r,n)=>calls.push(n),show(){},finish(){finished++}
+  check:(r,n)=>calls.push(n),kick:(r,n)=>kicks.push(n),show(){},finish(){finished++}
  })
  const q=create()
  q.start();q.start();q.pause();q.result(calls[0],rows[0]);assert.equal(q.index,0)
  q.start();q.result(calls[0],rows[0]);assert.equal(q.index,0)
  q.result(calls[1],rows[0]);q.result(calls[1],rows[0])
+ assert.equal(kicks.length,1);assert.equal(q.index,0)
+ q.completed(kicks[0]+1);assert.equal(q.index,0)
+ q.completed(kicks[0]);q.completed(kicks[0]);assert.equal(q.success,1)
  await wait(15)
  assert.equal(calls.length,3)
  q.result(calls[2],{...rows[1],role:'ELDER'})
@@ -60,6 +102,10 @@ async function test(){
  const changed=create();changed.start()
  changed.result(changed.serial,{...rows[0],donation:'VIP'})
  assert.equal(changed.errors,1);changed.stop()
+ const skinChange=create();skinChange.start();skinChange.result(skinChange.serial,{...rows[0],skin:'alex'});assert.equal(skinChange.errors,1);skinChange.stop()
+ const pending=create();pending.start();pending.result(pending.serial,rows[0]);pending.stop()
+ pending.completed(kicks.at(-1));assert.equal(pending.success,0)
+ assert.equal(pending.index,0);assert.equal(kicks.length,2)
  console.log('queue and synthetic chat protocol OK')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

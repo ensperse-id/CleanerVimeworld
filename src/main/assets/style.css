@@ -130,3 +130,14 @@ footer{text-align:center;margin-top:12px}
 #developer{display:inline-flex;align-items:center;gap:4px;min-height:48px;padding:0 12px;color:#8596b2;font-size:13px;text-decoration:none}
 #developer span{color:#9bbde7}
 #developer:active span,#developer:focus-visible span{color:#c6e4ff;text-decoration:underline}
+.botOption{display:flex;align-items:center;justify-content:space-between;background:#0e192e;border:1px solid #273655;border-radius:16px;padding:2px 6px 2px 14px}
+#botToggle{display:flex;align-items:center;gap:12px;flex:1;min-height:48px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+#bots{width:22px;height:22px;border-radius:7px;background:#1a3054;border:1px solid #536a8d;padding:0}
+#bots:before{display:none}
+#bots:checked{background:#3188ff;border-color:#64acff}
+#bots:checked:before{display:block;width:6px;height:12px;background:none;border:solid white;border-width:0 2px 2px 0;border-radius:0;transform:translate(6px,2px) rotate(45deg)}
+#botHelp{width:44px;min-height:44px;border-radius:50%;background:none;color:#94d4ff;font-size:19px}
+#botDialog{padding:20px;max-width:390px}
+#botDialog p{line-height:1.5}
+.botBadge,.noSkin{display:inline-block;margin:5px 0 0 6px;padding:3px 8px;border-radius:8px;font-size:12px;color:#ffd192;background:#422f26}
+.noSkin{color:#c1cce0;background:#243550}

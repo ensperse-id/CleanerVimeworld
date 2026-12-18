@@ -19,12 +19,13 @@ final class GamePanel {
  private final Handler timer=new Handler(Looper.getMainLooper());
  private final WindowManager wm;
  private final WindowManager.LayoutParams layout=new WindowManager.LayoutParams(
-  -2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+  -2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
   WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
  private LinearLayout box,actions;
  private TextView label;
  private Button play;
- private boolean closed,typing,waiting,playing;
+ private volatile boolean closed,playing;
+ private boolean typing,waiting;
  private int window=-1;
  private long expires,opened;
  private String line="Ожидание";
@@ -47,7 +48,7 @@ final class GamePanel {
   expires=SystemClock.elapsedRealtime()+120000;
   timer.post(this::poll);
  }
- private static boolean isGame(AccessibilityNodeInfo root){
+ static boolean isGame(AccessibilityNodeInfo root){
   if(root==null||!Main.GAME.contentEquals(String.valueOf(root.getPackageName())))return false;
   for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(Main.GAME+":id/main_game_render_view"))
    if(n.isVisibleToUser())return true;
@@ -74,6 +75,8 @@ final class GamePanel {
   if(closed)return;
   try{
    AccessibilityNodeInfo root=game();
+   if(!android.provider.Settings.canDrawOverlays(host)){abort("Нет разрешения на панель");return;}
+   if(!dev&&typing&&SystemClock.elapsedRealtime()>deadline){abort("Таймаут открытия чата");return;}
    if(box==null){
     if(root!=null){
      window=root.getWindowId();show();
@@ -122,18 +125,159 @@ final class GamePanel {
   AccessibilityNodeInfo n=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
   return n!=null&&n.isEditable();
  }
+ private final Map<Integer,String> approved=new LinkedHashMap<>();
+ private final Set<Integer> attempted=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ private GameLog log;
+ volatile String actor;
+ private volatile String server;
+ private volatile int guild;
+ private int run,serial;
+ private String target,stagedCommand;
+ private AccessibilityNodeInfo stagedEditor;
+ private ChatReply response;
+ private boolean awaiting,confirming;
+ private long deadline;
+
+
+ void approve(int guild,org.json.JSONArray rows)throws Exception{
+  if(rows.length()==0||rows.length()>500)throw new IllegalArgumentException();
+  this.guild=guild;
+  for(int i=0;i<rows.length();i++){
+   org.json.JSONObject row=rows.getJSONObject(i);
+   String name=row.getString("name");
+   int id=row.getInt("id");
+   if(id<=0||!name.matches("[a-zA-Zа-яА-ЯёЁ0-9_]{1,32}")||approved.put(id,name)!=null)
+    throw new IllegalArgumentException();
+  }
+ }
+ boolean checking(int id,int user){
+  return !closed&&playing&&!dev&&actor!=null&&guild==id&&approved.containsKey(user)&&!attempted.contains(user);
+ }
+ synchronized boolean sameServer(String value){
+  if(value==null||!value.matches("LOBBY|ANN|BB|BP|BW|BWHYPE|BWT|CP|DUELS|GG|HG|KPVP|MW|PRISON|PRISON_LITE|SW|ARC|BRIDGE|JUMPLEAGUE|MURDER|SHEEP|TURFWARS|TNTTAG|TNTRUN|LUCKYWARS|ZOMBIECLAUS|WHITECOLD|HIDE|SPEEDBUILDERS|FALLGUYS|TEAMFORTRESS|EGGWARS|BATTLEBOX|DEATHRUN|FARM|FIREBALLFIGHT|CSS|COR|RANDOMRUSH|RODWARS|GUESSCOLOR|SQUIDGAME|FISHING|STEALACREATURE|PETSIMULATOR|SOLOLEVELING[2-8]?"))return false;
+  if(server==null)server=value;
+  return server.equals(value);
+ }
+ private void startQueue(){
+  if(playing||closed||approved.isEmpty())return;
+  playing=true;play.setText("Стоп");play.setBackgroundColor(0xffa43d51);update("Проверяем сессию…");
+  host.work.execute(()->{
+   try{
+    GameLog openedLog=new GameLog(host.getContentResolver(),host.gameLog());
+    host.runOnUiThread(()->{
+     if(closed){try{openedLog.close();}catch(Exception ignored){}return;}
+     log=openedLog;actor=log.account;
+     if(!ready()){abort("Окно игры недоступно");return;}
+     host.js("queue?.start()");
+    });
+   }catch(Exception e){
+    host.runOnUiThread(()->abort("account".equals(e.getMessage())?
+      "Не найден аккаунт в latest.log":"Журнал недоступен. Выбери актуальный latest.log"));
+   }
+  });
+ }
+ private boolean ready(){
+  return !closed&&playing&&!dev&&game()!=null&&online()&&android.provider.Settings.canDrawOverlays(host);
+ }
+ private boolean unchanged(){
+  try{
+   return log!=null&&log.read(null)==ChatReply.Result.WAIT&&log.complete();
+  }catch(Exception e){return false;}
+ }
+ void kick(int run,int serial,int user,String name){
+  if(closed)return;
+  if(!checking(guild,user)||!ready()||server==null||!name.equals(approved.get(user))||
+    name.equalsIgnoreCase(actor)||typing||awaiting||!attempted.add(user)){
+   abort("Сессия или очередь изменилась");return;
+  }
+  if(!unchanged()){abort("Смена сессии или постороннее подтверждение");return;}
+  this.run=run;this.serial=serial;target=name;
+  response=new ChatReply(actor,name);confirming=false;
+  deadline=SystemClock.elapsedRealtime()+timeout;
+  openChat();
+ }
+ private void enterCommand(){
+  if(closed)return;
+  if(!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
+   abort("Чат или сессия изменились");return;
+  }
+  String command=confirming?"/guild confirm":"/g kick "+target;
+  AccessibilityNodeInfo n=editor("");
+  if(n==null||Build.VERSION.SDK_INT<30){
+   if(!GuildKeys.sendCommand(opened,command)){abort("Нет доступа к полю чата. Проверь клавиатуру команд");return;}
+   sent();return;
+  }
+  Bundle args=new Bundle();
+  args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,command);
+  if(!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args)){abort("Не удалось ввести команду");return;}
+  stagedEditor=n;stagedCommand=command;
+  timer.postDelayed(()->{
+   if(closed)return;
+   AccessibilityNodeInfo field=editor(command);
+   if(field==null||!field.equals(n)||!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
+    abort("Проверь поле чата. Отправка отменена");return;
+   }
+   if(!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())){
+    abort("Не удалось подтвердить отправку. Проверь чат");return;
+   }
+   sent();
+  },160);
+ }
+ private void sent(){
+  stagedEditor=null;stagedCommand=null;
+
+  typing=false;awaiting=true;
+  deadline=SystemClock.elapsedRealtime()+timeout;
+  update(target+" · ждём ответ");
+  timer.postDelayed(this::readReply,200);
+ }
+ private void readReply(){
+  if(closed||!awaiting)return;
+  try{
+   if(!ready()||SystemClock.elapsedRealtime()>=deadline){abort("Результат неизвестен. Проверь чат");return;}
+   ChatReply.Result result=log.read(response);
+   if(result==ChatReply.Result.WAIT){timer.postDelayed(this::readReply,230);return;}
+   awaiting=false;
+   if(result==ChatReply.Result.CONFIRM&&!confirming){
+    confirming=true;
+    update(target+" · подтверждение");
+    timer.postDelayed(()->{
+     if(!closed&&ready()&&unchanged()&&SystemClock.elapsedRealtime()<deadline)openChat();
+     else abort("Запрос подтверждения изменился");
+    },350);
+   }else if(result==ChatReply.Result.SUCCESS){
+    target=null;response=null;
+    host.js("completed("+run+","+serial+")");
+   }else abort("Неоднозначный ответ. Проверь чат");
+  }catch(Exception e){abort("Сессия изменилась или журнал недоступен");}
+ }
+ void abort(String reason){
+  if(closed)return;
+  boolean unknown=target!=null;
+  close();
+  String msg=reason+(unknown?" · не повторяй команду до проверки чата":"");
+  host.toast(msg);
+  if(!dev)host.js("queue?.stop("+org.json.JSONObject.quote(msg)+")");
+ }
  private void openChat(){
   if(typing||closed)return;
   AccessibilityNodeInfo root=game();
   if(root==null||!online()||hasEditor(root)){stop();return;}
   Rect r=new Rect();root.getBoundsInScreen(r);
   if(r.width()<=r.height()||x<=0||x>30||y<1||y>99){stop();return;}
-  opened=SystemClock.elapsedRealtime();old.addAll(links(root));typing=true;play.setEnabled(false);
+  int[] pos=new int[2];box.getLocationOnScreen(pos);
+  if(new Rect(pos[0],pos[1],pos[0]+box.getWidth(),pos[1]+box.getHeight()).contains(
+      (int)(r.left+r.width()*x/100),(int)(r.top+r.height()*y/100))){
+   abort("Панель закрывает чат. Перемести её и проверь очередь");return;
+  }
+  opened=SystemClock.elapsedRealtime();typing=true;
+  if(dev){old.addAll(links(root));play.setEnabled(false);}
+  else update(target+(confirming?" · подтверждение":" · открываем чат"));
   Path path=new Path();path.moveTo(r.left+r.width()*x/100,r.top+r.height()*y/100);
   GestureDescription tap=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,70)).build();
   if(!service.dispatchGesture(tap,new AccessibilityService.GestureResultCallback(){
    public void onCancelled(GestureDescription g){stop();}
-   public void onCompleted(GestureDescription g){if(!closed)timer.postDelayed(GamePanel.this::enterDev,delay);}
+   public void onCompleted(GestureDescription g){if(!closed)timer.postDelayed(()->{if(dev)enterDev();else enterCommand();},delay);}
   },timer))stop();
  }
  private AccessibilityNodeInfo editor(String expected){
@@ -152,7 +296,7 @@ final class GamePanel {
    AccessibilityNodeInfo current=game();
    if(current==null||!online()){stop();return;}
    old.addAll(links(current));
-   if(!GuildKeys.sendDev(opened)){finishDev("Нет доступа к чату. Проверь поле и введи /api dev вручную.");return;}
+   if(!GuildKeys.sendCommand(opened,"/api dev")){finishDev("Нет доступа к чату. Проверь поле и введи /api dev вручную.");return;}
    waiting=true;expires=SystemClock.elapsedRealtime()+timeout;
    update("Ожидание ссылки DEV");return;
   }
@@ -180,22 +324,24 @@ final class GamePanel {
  }
  private Button button(String text,View.OnClickListener listener){
   Button b=new Button(service);b.setText(text);b.setAllCaps(false);b.setTextSize(13);
-  b.setMinWidth(0);b.setMinimumWidth(0);b.setTextColor(Color.WHITE);
-  b.setBackgroundColor(0xff19569b);b.setOnClickListener(listener);actions.addView(b);return b;
+  float dp=service.getResources().getDisplayMetrics().density;
+  b.setMinWidth((int)(48*dp));b.setMinimumWidth((int)(48*dp));b.setTextColor(Color.WHITE);
+  b.setMinimumHeight((int)(44*dp));b.setMinHeight((int)(44*dp));b.setPadding(24,12,24,12);b.setBackgroundColor(0xff19569b);b.setOnClickListener(listener);actions.addView(b);return b;
  }
  private void show(){
   box=new LinearLayout(service);box.setOrientation(LinearLayout.VERTICAL);
-  box.setBackgroundColor(0xf0102040);box.setPadding(8,8,8,8);
+  android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+  bg.setColor(0xf0102040);bg.setStroke(2,0xff376994);bg.setCornerRadius(18*service.getResources().getDisplayMetrics().density);
+  box.setBackground(bg);box.setPadding(12,6,12,10);box.setClipToOutline(true);
   label=new TextView(service);label.setTextColor(0xff91dcff);label.setTextSize(13);
   label.setPadding(12,10,12,10);label.setMaxWidth((int)(220*service.getResources().getDisplayMetrics().density));
   box.addView(label);actions=new LinearLayout(service);box.addView(actions);
   play=button(dev?"/api dev":"Старт",v->{
    if(game()==null||!online()){stop();return;}
    if(dev){openChat();return;}
-   host.js(playing?"queue?.pause()":"queue?.start()");
-   playing=!playing;play.setText(playing?"Пауза":"Продолжить");
+   if(playing)stop();else startQueue();
   });
-  button("Стоп",v->stop());
+  button("×",v->stop()).setContentDescription("Убрать панель и остановить очередь");
   update(dev?"MiniGames · запрос DEV":line);
   layout.gravity=Gravity.TOP|Gravity.END;layout.x=24;layout.y=24;
   label.setOnClickListener(v->{
@@ -208,7 +354,10 @@ final class GamePanel {
     int dx=(int)(e.getRawX()-a),dy=(int)(e.getRawY()-b);
     if(e.getAction()==MotionEvent.ACTION_DOWN){a=e.getRawX();b=e.getRawY();ox=layout.x;oy=layout.y;}
     else if(e.getAction()==MotionEvent.ACTION_MOVE){
-     layout.x=Math.max(0,ox-dx);layout.y=Math.max(0,oy+dy);wm.updateViewLayout(box,layout);
+     android.util.DisplayMetrics screen=service.getResources().getDisplayMetrics();
+     layout.x=Math.max(0,Math.min(screen.widthPixels-box.getWidth(),ox-dx));
+     layout.y=Math.max(0,Math.min(screen.heightPixels-box.getHeight(),oy+dy));
+     if(!closed&&box.isAttachedToWindow())wm.updateViewLayout(box,layout);
     }else if(e.getAction()==MotionEvent.ACTION_UP&&Math.abs(dx)+Math.abs(dy)<12){
      v.performClick();
     }
@@ -219,11 +368,22 @@ final class GamePanel {
  }
  void stop(){
   if(closed)return;
-  close();
-  if(!dev)host.js("queue?.stop()");
+  abort("Остановлено");
  }
+ boolean isClosed(){return closed;}
  void close(){
   closed=true;timer.removeCallbacksAndMessages(null);
+  if(stagedEditor!=null){
+   try{
+    AccessibilityNodeInfo field=editor(stagedCommand);
+    if(stagedEditor.equals(field)){
+     Bundle args=new Bundle();args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"");
+     field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args);
+    }
+   }catch(RuntimeException ignored){}
+   stagedEditor=null;
+  }
+  if(log!=null)try{log.close();}catch(Exception ignored){}
   if(service.panel==this)service.panel=null;
   if(box!=null&&box.isAttachedToWindow())wm.removeViewImmediate(box);
   box=null;

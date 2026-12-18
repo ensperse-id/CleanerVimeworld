@@ -21,7 +21,7 @@
 <button type=button id=api onclick="optionsOpen()">API</button>
 <div class=title><h2>Условия чистки</h2>
 <select id=mode aria-label="Сочетание условий"><option value="Все включённые условия">Все сразу</option><option value="Хотя бы одно">Любое</option><option value="Минимум из включённых">Минимум N</option></select></div>
-<label id=count>Минимум совпадений<input id=num type=number min=1 max=6 value=2></label>
+<label id=count>Минимум совпадений<input id=num type=number min=1 max=7 value=2></label>
 <section id=filters></section>
 <details><summary><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Исключения</summary>
 <input id=keep aria-label="Исключения" placeholder="Ники через запятую">
@@ -42,11 +42,22 @@
 <small>Игроков онлайн, участников с неизвестной ролью или неполными данными пропускаем всегда.</small></details>
 <button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
 <small style="text-align:center">Проверка никого не исключает</small>
+<div class=botOption>
+<label id=botToggle><input type=checkbox id=bots>Удалять ботов</label>
+<button id=botHelp type=button aria-label="Как проверяются скины?">?</button>
+</div>
 <button id=start>Начать чистку</button></form>
 <div id=run hidden><span id=progress></span><div>
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
+<dialog id=botDialog aria-labelledby=botTitle>
+<h2 id=botTitle>Как проверяем ботов</h2>
+<p>Сравниваем лицо, одежду и ноги на скине с классическими скинами Алекс и Стива. Совпадение отмечаем плашкой «Вероятно бот». Такой скин бывает и у обычных игроков.</p>
+<p>Без галочки это только подсказка в списке. С галочкой совпадение считается одним из условий чистки. В режиме «Любое» достаточно одного совпадения.</p>
+<small>Исключения и защита онлайн сохраняются. Если скин проверить не удалось, при включённой галочке игрока пропустим. Скин не доказывает, что игрок — бот. Проверь очередь до запуска.</small>
+<button type=button onclick="el('botDialog').close()">Понятно</button>
+</dialog>
 <dialog id=startDialog aria-labelledby=startTitle aria-describedby="startInfo gameWarning">
 <h2 id=startTitle>Начать чистку?</h2>
 <p id=startGuild></p>
@@ -69,20 +80,20 @@
 <button onclick="Native.remove()">Удалить токен</button>
 <small>Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
 <details open><summary>Автоматизация</summary>
-<label>Тест без команд<input type=checkbox id=dry checked></label>
-<small>Серверные ответы и аккаунт в игровом окне пока нельзя надёжно проверить. Отправка исключений заблокирована.</small>
-<label>Панель в игре<input type=checkbox id=overlay></label>
+<button type=button onclick="Native.overlayPermission()">Поверх других приложений</button>
+<button type=button onclick="Native.chooseLog()">Выбрать latest.log</button>
+<small>В разделе VimeWorld открой папку logs. Журнал нужен для проверки аккаунта и новых ответов чата. Читается на устройстве без копирования.</small>
 <label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
 <label>Интервал, мс<input type=number id=delay min=500 max=60000 value=3000 required></label>
 <label>После открытия чата, мс<input type=number id=chat min=250 max=5000 value=900 required></label>
 <label>Ожидание ответа, с<input type=number id=timeout min=3 max=120 value=20 required></label>
-<small>Центр кнопки чата в горизонтальном окне, в процентах ширины и высоты от левого верхнего угла. Укажи обе координаты перед /api dev.</small>
+<small>Центр кнопки чата в горизонтальном окне, в процентах ширины и высоты от левого верхнего угла. Укажи обе координаты перед запуском.</small>
 <label>X, %<input type=number id=x min=0.1 max=30 step=0.1></label>
 <label>Y, %<input type=number id=y min=1 max=99 step=0.1></label>
 </details>
 <details><summary>Журнал последнего запуска</summary><pre id=log></pre></details>
 <h2>Клавиатура команд</h2>
-<small>Для запроса /api dev можно выбрать клавиатуру «Гильдия · команды» в игровом чате.</small>
+<small>Если игра не даёт доступ к полю ввода, выбери клавиатуру «Гильдия · команды» в игровом чате.</small>
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
 <button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
 <footer><a id=developer href="https://t.me/enspers" aria-label="Разработчик: esnperse. Открыть в Telegram">Разработчик: <span>esnperse</span></a></footer>
@@ -136,7 +147,53 @@ document.addEventListener('pointerdown',event=>{
   {transform:'scale(1)'}
  ],{duration:260,easing:'ease-out'})
 })
-let rules,clean,queue,generation=0,usePanel=false
+const botToggle=el('botToggle')
+let holdTimer,held=false
+function botHelp(){
+ if(!el('botDialog').open)el('botDialog').showModal()
+}
+el('botHelp').onclick=botHelp
+botToggle.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ held=false
+ clearTimeout(holdTimer)
+ holdTimer=setTimeout(()=>{held=true;botHelp()},550)
+}
+for(const type of ['pointerup','pointercancel','pointerleave']){
+ botToggle.addEventListener(type,()=>clearTimeout(holdTimer))
+}
+botToggle.oncontextmenu=e=>e.preventDefault()
+// The original finger may lift directly over the newly opened close button.
+el('botDialog').addEventListener('pointerdown',()=>{held=false},true)
+document.addEventListener('click',e=>{
+ if(held&&e.detail!==0&&(botToggle.contains(e.target)||el('botDialog').contains(e.target))){
+  held=false
+  e.preventDefault()
+  e.stopPropagation()
+ }
+},true)
+let rules,clean,queue,generation=0
+let skinBatch=0,skinCallback
+function cancelSkins(){
+ if(!skinCallback)return
+ skinCallback=null
+ Native.scanSkins(++skinBatch,'[]')
+}
+function scanSkins(rows,onResult,onFinish){
+ cancelSkins()
+ if(!rows.length){onFinish();return}
+ const completed=new Set()
+ skinCallback=(index,skin)=>{
+  if(!rows[index]||completed.has(index))return
+  completed.add(index)
+  onResult(rows[index],skin,completed.size)
+  if(completed.size===rows.length){skinCallback=null;onFinish()}
+ }
+ Native.scanSkins(++skinBatch,JSON.stringify(rows.map(row=>row.name)))
+}
+function skinResult(batch,index,skin){
+ if(batch===skinBatch&&skinCallback)skinCallback(index,skin)
+}
 function optionsOpen(){
  el('log').textContent=Native.history()
  el('options').showModal()
@@ -160,7 +217,7 @@ function savePrefs(){
  controls.forEach(x=>{data[x.id]=x.type==='checkbox'?x.checked:x.value})
  Native.save(JSON.stringify(data))
 }
-function change(){Native.reset();
+function change(){if(queue)return;cancelSkins();Native.reset();
  el('list').replaceChildren();el('msg').textContent=''
  fields.forEach((s,i)=>el('v'+i).disabled=!el('c'+i).checked)
  el('count').style.display=el('mode').selectedIndex===2?'flex':'none'
@@ -176,8 +233,9 @@ el('form').onsubmit=e=>{
  const starting=e.submitter===el('start')
  if(starting&&!valid()){optionsOpen();valid();return}
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
- const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
- if(!filters.length||min>filters.length||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
+ const count=filters.length+Number(el('bots').checked)
+ const min=[count,1,+el('num').value][el('mode').selectedIndex]
+ if(!count||min>count||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
  if(starting){
   const state=Native.gameState()
   const warning={
@@ -186,35 +244,37 @@ el('form').onsubmit=e=>{
    notVisible:'Окно VimeWorld не видно. Игра может быть в фоне.',
    visible:''
   }[state]??'Не удалось проверить окно VimeWorld.'
-  const panel=el('overlay').checked
-  const canWait=panel&&state!=='missing'&&state!=='noService'
   el('gameWarning').hidden=!warning
   el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
-  el('startGuild').textContent='Гильдия · '+el('guild').value.trim()
-  el('startInfo').textContent='Сначала покажем очередь. Исключений не будет. '+
-   (!el('dry').checked?'Реальная отправка команд заблокирована.':
-    canWait?'После подтверждения теста вернись в уже открытую игру.':
-    panel?'Для этого теста панель недоступна. Можно продолжить без игры.':'Тест можно пройти без игры.')
+  el('startGuild').textContent='Гильдия · '+el('guild').value.trim()+
+   (el('bots').checked?' · Учитываем стандартные скины Алекс и Стива':'')
+  el('startInfo').textContent='Сначала проверь очередь. После «Запуск» появится панель. Нажатие «Старт» в игре начнёт исключать игроков. Отменить исключение нельзя.'
   el('reviewQueue').onclick=()=>{
    if(!startDialog.open)return
    startDialog.close()
-   loadRoster(true,canWait,filters,min)
+   loadRoster(true,filters,min)
   }
   startDialog.showModal()
   return
  }
- loadRoster(false,false,filters,min)
+ loadRoster(false,filters,min)
 }
-function loadRoster(starting,panel,filters,min){
+function loadRoster(starting,filters,min){
  change()
  clean=starting
- usePanel=panel
- rules={filters,min,protectOfficer:el('protectOfficer').checked,
+ rules={filters,min,bots:el('bots').checked,protectOfficer:el('protectOfficer').checked,
   protectedRanks:donationKeys.filter(key=>el('protect_'+key).checked),
   protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
  lock(true);el('msg').textContent='Проверяем состав и онлайн…'
  el('msg').scrollIntoView({block:'start'});Native.load(el('kind').value,el('guild').value.trim())
+}
+function skinBadge(box,skin){
+ if(!standardSkin(skin)&&skin!=='unknown')return
+ const badge=document.createElement('span')
+ badge.className=skin==='unknown'?'noSkin':'botBadge'
+ badge.textContent=skin==='unknown'?'Скин не проверен':'Вероятно бот · '+(skin==='alex'?'Алекс':'Стив')
+ box.append(badge)
 }
 function playerCard(row){
  const box=document.createElement('article'), desc=document.createElement('small')
@@ -223,6 +283,7 @@ function playerCard(row){
  badge.className='donationBadge'
  badge.textContent=row.donation.split('+').map(k=>donations[k]).join(' + ')
  box.append(badge)
+ skinBadge(box,row.skin||row.displaySkin)
  desc.textContent=row.hits.join(' • ')
  box.append(desc)
  return box
@@ -246,7 +307,13 @@ function playerList(rows,preview){
   range.textContent=matches.length?(start+1)+'–'+end+' из '+matches.length:'Не найдено'
   prev.disabled=page===0
   next.disabled=more.hidden=end>=matches.length
-  cards.replaceChildren(...matches.slice(start,end).map(playerCard))
+  const visible=matches.slice(start,end)
+  const boxes=new Map(visible.map(row=>[row,playerCard(row)]))
+  cards.replaceChildren(...boxes.values())
+  if(!rules.bots)scanSkins(visible.filter(row=>!row.displaySkin),(row,skin)=>{
+   row.displaySkin=skin
+   skinBadge(boxes.get(row),skin)
+  },()=>{})
  }
  function title(){
   summary.textContent=(section.open?'Свернуть':'Показать')+(preview?' очередь':' игроков')+' · '+rows.length
@@ -255,7 +322,7 @@ function playerList(rows,preview){
  section.ontoggle=()=>{
   title()
   if(section.open)render()
-  else cards.replaceChildren()
+  else {if(section.isConnected)cancelSkins();cards.replaceChildren()}
  }
  search.oninput=()=>{page=0;render()}
  function turn(step){
@@ -267,44 +334,84 @@ function playerList(rows,preview){
  el('list').append(section)
 }
 function done(s){
- lock(false);status()
+ status()
  try{
- const g=JSON.parse(s)
+  const g=JSON.parse(s)
+  if(!rules.bots){showRoster(g,0);return}
+  const scan=select(g,rules,Date.now()/1000,true)
+  const stop=document.createElement('button')
+  stop.textContent='Остановить проверку'
+  stop.onclick=()=>{cancelSkins();lock(false);stop.remove();el('msg').textContent='Проверка остановлена'}
+  el('list').append(stop)
+  let missing=0
+  el('msg').textContent='Проверяем скины · 0/'+scan.length
+  scanSkins(scan,(row,skin,n)=>{
+   if(skin==='unknown')missing++
+   g.live[row.id].skin=skin
+   el('msg').textContent='Проверяем скины · '+n+'/'+scan.length
+  },()=>{stop.remove();showRoster(g,missing)})
+ }catch(e){lock(false);el('msg').textContent='Не удалось проверить состав. Проверь гильдию, подключение и лимит API.'}
+}
+function showRoster(g,missing){
+ lock(false)
  const selected=select(g,rules,Date.now()/1000)
  const rows=clean?selected.slice(0,+el('max').value):selected
  el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'
+ if(missing)el('msg').textContent+=' Пропущено без данных о скине: '+missing+'.'
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
  if(clean&&rows.length){
   const btn=document.createElement('button')
   btn.id='confirm'
-  btn.textContent=el('dry').checked?'Подтвердить тест · '+rows.length:'Подтвердить чистку'
+  btn.textContent='Запуск · '+rows.length
+  const hint=document.createElement('small')
+  hint.id='setupHint'
+  el('list').append(hint)
+  setupChanged()
   btn.onclick=()=>{
-   if(!el('dry').checked){el('msg').textContent='Нет подтверждения аккаунта, гильдии и источника сообщений. Команды заблокированы.';return}
-   begin(g.id,rows)
+   const step=Native.setup()
+   if(step==='overlay'){Native.overlayPermission();return}
+   if(step==='access'){Native.access();return}
+   if(step==='log'){Native.chooseLog();return}
+   if(!el('x').value||!el('y').value){
+    optionsOpen()
+    el('x').focus()
+    el('x').scrollIntoView({block:'center'})
+    return
+   }
+   begin(g.id,g.name,rows)
   }
   el('list').append(btn)
  }
- }catch(e){el('msg').textContent='Не удалось проверить состав. Проверь гильдию, подключение и лимит API.'}
+}
+function setupChanged(){
+ if(!el('setupHint'))return
+ el('setupHint').textContent=({
+  overlay:'Для панели разреши показ поверх других приложений. После выдачи разрешения вернись и нажми «Запуск».',
+  access:'Включи службу «Гильдия · проверка запроса», затем вернись сюда.',
+  log:'Выбери в VimeWorld файл logs/latest.log для локальной проверки аккаунта и ответов сервера.'
+ })[Native.setup()]||(!el('x').value||!el('y').value?'Укажи X и Y кнопки чата в настройках.':'В игре проверь аккаунт, гильдию и сервер MiniGames. Закрой чат и не выполняй других действий во время чистки.')
 }
 function lock(b){
  el('form').inert=b
  for(const id of ['go','start','gear'])el(id).disabled=b
 }
-function begin(id,rows){
+function begin(id,guildName,rows){
+ cancelSkins()
  const run=++generation
- const panel=usePanel
- if(panel&&!Native.panel())return
+ if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
  lock(true);el('list').replaceChildren();el('run').hidden=false
- el('msg').textContent=panel?'Вернись в игру через недавние приложения и нажми Старт':'Тест без отправки команд · ответы смоделированы'
+ el('msg').textContent='Вернись в игру через недавние приложения и нажми Старт'
  queue=new ReviewQueue(rows,{guild:id,max:rows.length,delay:+el('delay').value,timeout:+el('timeout').value*1000},{
-  check(row,serial){Native.recheck(id,row.id,run,serial)},
-  show(phase,name,i,n,errors,log){
-   const line=phase+' · '+name+' '+i+'/'+n+' · исключено 0 · ошибок/пропусков '+errors
+  check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
+  kick(row,serial){Native.kick(run,serial,row.id,row.name)},
+  show(phase,name,i,n,errors,log,success){
+   const line=phase==='Готово'?guildName+' #'+id+' · к исключению '+n:
+    phase+' · '+name+' '+i+'/'+n+' · исключено '+success+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
-   el('pause').disabled=phase==='Готово'
-   Native.report(line,[new Date().toLocaleString(), 'Тест · ID '+id,line,...log].join('\n'))
+   el('pause').disabled=!['Проверка','Интервал','Пауза'].includes(phase)
+   Native.report(line,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'))
   },
   finish(){
    lock(false);el('run').hidden=true
@@ -319,7 +426,10 @@ function begin(id,rows){
    Native.finishRun();queue=null
   }
  })
- if(panel)queue.show();else queue.start()
+ queue.show()
+}
+function completed(run,serial){
+ if(queue&&generation===run)queue.completed(serial)
 }
 function checked(run,serial,data){
  if(!queue||generation!==run)return
