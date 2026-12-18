@@ -125,3 +125,8 @@ dialog input[type=number]{width:90px}
 #gameWarning{padding:12px 14px;border:1px solid #735535;border-radius:14px;background:#302433;color:#ffd299;font-size:14px;line-height:1.45}
 #startInfo{line-height:1.5}
 #reviewQueue{background:#236cdf}
+
+footer{text-align:center;margin-top:12px}
+#developer{display:inline-flex;align-items:center;gap:4px;min-height:48px;padding:0 12px;color:#8596b2;font-size:13px;text-decoration:none}
+#developer span{color:#9bbde7}
+#developer:active span,#developer:focus-visible span{color:#c6e4ff;text-decoration:underline}

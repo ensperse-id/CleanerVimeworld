@@ -18,6 +18,7 @@ public class Main extends Activity {
  GamePanel panel;
  String notice;
  String link;
+ private static final String DEVELOPER_URL="https://t.me/enspers";
  static final String GAME="com.vimeworld.launcher";
  ExecutorService work=Executors.newSingleThreadExecutor();
  public void onCreate(Bundle b){
@@ -45,10 +46,22 @@ public class Main extends Activity {
   view.getSettings().setAllowContentAccess(false);
   view.getSettings().setBlockNetworkLoads(true);
   view.setWebViewClient(new WebViewClient(){
-   public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+   public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+    if(r.isForMainFrame()&&DEVELOPER_URL.equals(r.getUrl().toString()))openDeveloper();
+    return true;
+   }
   });
   view.addJavascriptInterface(new Bridge(),"Native");
   view.loadUrl("file:///android_asset/index.html");
+ }
+ private void openDeveloper(){
+  for(String url:new String[]{"tg://resolve?domain=enspers",DEVELOPER_URL}){
+   try{
+    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+    return;
+   }catch(ActivityNotFoundException|SecurityException ignored){}
+  }
+  toast("Не удалось открыть t.me/enspers");
  }
  public void onResume(){
   super.onResume();

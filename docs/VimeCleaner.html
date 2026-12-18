@@ -129,6 +129,11 @@ dialog input[type=number]{width:90px}
 #gameWarning{padding:12px 14px;border:1px solid #735535;border-radius:14px;background:#302433;color:#ffd299;font-size:14px;line-height:1.45}
 #startInfo{line-height:1.5}
 #reviewQueue{background:#236cdf}
+
+footer{text-align:center;margin-top:12px}
+#developer{display:inline-flex;align-items:center;gap:4px;min-height:48px;padding:0 12px;color:#8596b2;font-size:13px;text-decoration:none}
+#developer span{color:#9bbde7}
+#developer:active span,#developer:focus-visible span{color:#c6e4ff;text-decoration:underline}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -212,6 +217,7 @@ dialog input[type=number]{width:90px}
 <small>Для запроса /api dev можно выбрать клавиатуру «Гильдия · команды» в игровом чате.</small>
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
 <button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
+<footer><a id=developer href="https://t.me/enspers" aria-label="Разработчик: esnperse. Открыть в Telegram">Разработчик: <span>esnperse</span></a></footer>
 <script>(function demo(){
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
