@@ -170,8 +170,6 @@ footer{text-align:center;margin-top:12px}
 #setupHint{display:block;color:#a6dcff}
 
 #setupCoords{margin-top:12px;border-top:1px solid #273655}
-
-#accessState.connecting:disabled{background:#172d4b;color:#a6dcff}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -691,11 +689,10 @@ function change(){if(queue)return;cancelSkins();Native.reset();
  el('num').disabled=el('mode').selectedIndex!==2
 }
 change()
-el('form').oninput=()=>{cancelAccessRetry();change();savePrefs()}
+el('form').oninput=()=>{change();savePrefs()}
 el('options').oninput=()=>{change();savePrefs()}
 el('prepare').oninput=()=>{savePrefs();setupChanged()}
 function openSetup(){
- cancelAccessRetry()
  setupChanged()
  el('prepare').showModal()
  el('prepare').scrollTop=0
@@ -724,35 +721,6 @@ function calibrationEnded(){
  setupChanged()
 }
 el('prepare').addEventListener('close',()=>{if(calibrating)Native.cancelCalibration()})
-let connectingSince=null,accessRetry=null
-function cancelAccessRetry(){
- if(accessRetry===null)return
- clearTimeout(accessRetry)
- accessRetry=null
- el('start').disabled=false
-}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAccessRetry()})
-function waitForAccess(){
- const until=performance.now()+10000
- el('start').disabled=true
- const retry=()=>{
-  if(document.hidden||queue||el('form').inert||el('prepare').open||el('options').open){
-   cancelAccessRetry();return
-  }
-  if(setupChanged()){
-   cancelAccessRetry()
-   el('start').click()
-   return
-  }
-  if(connectingSince===null||performance.now()>=until){
-   cancelAccessRetry()
-   checkLaunch(el('startError'))
-   return
-  }
-  accessRetry=setTimeout(retry,250)
- }
- accessRetry=setTimeout(retry,250)
-}
 function checkLaunch(error){
  const ready=setupChanged()
  error.hidden=ready
@@ -760,10 +728,7 @@ function checkLaunch(error){
  return ready
 }
 el('start').onclick=e=>{
- if(!checkLaunch(el('startError'))){
-  e.preventDefault()
-  if(connectingSince!==null&&Native.panelAllowed()&&coordinatesReady()&&performance.now()-connectingSince<10000)waitForAccess()
- }
+ if(!checkLaunch(el('startError')))e.preventDefault()
 }
 el('form').onsubmit=e=>{
  e.preventDefault()
@@ -935,41 +900,35 @@ function setupChanged(){
   el('keyChoice').onclick=()=>state?Native.pickKeys():Native.keyboard()
  }
  const access=Native.chatConnected(),overlay=Native.panelAllowed()
- const waiting=!access&&Native.chatEnabled()
- if(!waiting)connectingSince=null
- else if(connectingSince===null)connectingSince=performance.now()
- const slow=waiting&&performance.now()-connectingSince>=10000
- const message=slow?'Служба включена, но Android её не подключил. Открой специальные возможности и проверь состояние службы.':'Служба включена. Ждём подключения Android…'
- el('startError').textContent=waiting?message:'Не настроено'
+ const reconnect=!access&&Native.chatEnabled()
+ const message='Открой «Специальные возможности» → «Гильдия · проверка запроса». Выключи службу и снова включи её.'
+ el('startError').textContent=reconnect?message:'Не настроено'
  for(const [id,title,ok] of [['accessState','Управление чатом',access],['overlayState','Панель поверх игры',overlay]]){
   const button=el(id)
   button.textContent=ok?'✓ '+title+' · включено':title+' · настроить'
   button.disabled=ok
  }
- if(waiting){
+ if(reconnect){
   const button=el('accessState')
-  button.textContent=slow?'Проверить службу в Android':'Управление чатом · подключение…'
-  button.disabled=!slow
+  button.textContent='Открыть специальные возможности'
   button.onclick=()=>{if(!Native.chatConnected())Native.access()}
  }else el('accessState').onclick=()=>permissionHelp('access')
- el('accessState').classList.toggle('connecting',waiting)
  const dialog=el('permissionHelp')
- if(dialog.open&&(dialog.dataset.step==='access'?access||waiting:overlay))dialog.close()
+ if(dialog.open&&(dialog.dataset.step==='access'?access||reconnect:overlay))dialog.close()
  const point=coordinatesReady()
  el('calibrate').disabled=!calibrating&&!(access&&overlay)
  el('calibrate').textContent=calibrating?'Отменить настройку':point?'✓ Кнопка чата · изменить':'Указать кнопку чата'
  el('chatHint').textContent=calibrating?'Вернись в MiniGames через недавние приложения. Дождись подсказки и коснись кнопки чата слева.':!access||!overlay?'Сначала включи панель и управление чатом.':point?'Положение сохранено.':'Вернись в игру с закрытым чатом. Когда появится подсказка, коснись кнопки чата слева. Команды не отправляются.'
- if(waiting)el('chatHint').textContent=message
+ if(reconnect)el('chatHint').textContent=message
  const complete=[access,overlay,point&&!calibrating].filter(Boolean).length
  const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
  const ready=complete===3&&limits
  el('setupHint').textContent=!limits?'Проверь задержку и таймаут в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 3'
- if(waiting)el('setupHint').textContent=slow?'Служба не подключена':'Подключаем управление чатом…'
+ if(reconnect)el('setupHint').textContent='Управление чатом'
  if(ready)el('startError').hidden=true
  return ready
 }
 function lock(b){
- if(b)cancelAccessRetry()
  el('form').inert=b
  for(const id of ['go','start','gear','permissions'])el(id).disabled=b
 }

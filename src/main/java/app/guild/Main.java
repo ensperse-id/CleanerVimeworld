@@ -136,7 +136,7 @@ public class Main extends Activity {
   try{getPackageManager().getApplicationInfo(GAME,0);}
   catch(Exception e){toast("Откройте VimeWorld и зайдите на сервер MiniGames");return false;}
   if(Prompt.active==null){
-   toast(Prompt.enabled(this)?"Служба включена. Ждём подключения Android":"Включи службу «Гильдия · проверка запроса»");
+   toast(Prompt.enabled(this)?"В специальных возможностях выключи и снова включи службу «Гильдия · проверка запроса»":"Включи службу «Гильдия · проверка запроса»");
    return false;
   }
   return true;
