@@ -20,7 +20,7 @@ final class GamePanel {
  private final WindowManager wm;
  private final WindowManager.LayoutParams layout=new WindowManager.LayoutParams(
   -2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-  WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+  WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
  private LinearLayout box,actions;
  private TextView label;
  private Button play;

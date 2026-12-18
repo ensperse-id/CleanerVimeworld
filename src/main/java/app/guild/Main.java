@@ -24,7 +24,6 @@ public class Main extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);
   api=new Api(this);
-  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   view=new WebView(this);
   view.setOnApplyWindowInsetsListener((v,i)->{
    v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
