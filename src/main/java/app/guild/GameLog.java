@@ -12,6 +12,8 @@ final class GameLog implements Closeable {
  private final ByteArrayOutputStream partial=new ByteArrayOutputStream();
  String account;
  private boolean live,chatSeen;
+ private ChatReply pendingReply;
+ private ChatReply.Result pendingResult=ChatReply.Result.WAIT;
  boolean hasChat(){return chatSeen;}
 
  GameLog(ContentResolver resolver,Uri uri)throws IOException{
@@ -37,7 +39,8 @@ final class GameLog implements Closeable {
  ChatReply.Result read(ChatReply reply)throws IOException{
   long left=stream.getChannel().size()-stream.getChannel().position();
   if(left<0||live&&left>262144)throw new IOException();
-  ChatReply.Result result=ChatReply.Result.WAIT;
+  if(pendingReply!=null&&pendingReply!=reply)return ChatReply.Result.BLOCK;
+  ChatReply.Result result=pendingResult;
   byte[] bytes=new byte[8192];
   while(left>0){
    int n=stream.read(bytes,0,(int)Math.min(left,bytes.length));
@@ -59,8 +62,7 @@ final class GameLog implements Closeable {
     }
     if(ChatReply.sessionChange(s))throw new IOException("session");
     // A prompt outside our own pending command always cancels the run.
-    if(reply==null&&(s.contains("/guild confirm")||s.contains("/g confirm")||
-       s.contains(ChatReply.WARNING)||s.contains("из гильдии")))return ChatReply.Result.BLOCK;
+    if(reply==null&&ChatReply.sensitive(s))return ChatReply.Result.BLOCK;
     if(reply!=null){
      ChatReply.Result next=reply.read(line);
      if(next!=ChatReply.Result.WAIT){
@@ -70,7 +72,12 @@ final class GameLog implements Closeable {
     }
    }
   }
-  if(result!=ChatReply.Result.WAIT&&!complete())return ChatReply.Result.BLOCK;
+  // The client may still be writing the next record. Inspect it before acting.
+  if(result!=ChatReply.Result.WAIT&&!complete()){
+   pendingReply=reply;pendingResult=result;
+   return ChatReply.Result.WAIT;
+  }
+  pendingReply=null;pendingResult=ChatReply.Result.WAIT;
   return result;
  }
  boolean complete(){return partial.size()==0;}

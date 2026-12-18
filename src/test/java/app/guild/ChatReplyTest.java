@@ -26,6 +26,17 @@ public class ChatReplyTest {
   assertEquals(BLOCK,parser().read(CHAT+"Игрок: Вы исключили TestUser из гильдии!"));
   assertNull(ChatReply.account(ChatReply.record(CHAT+"Setting user: Fake")));
  }
+ @Test public void exactPairOnly(){
+  String pair=ChatReply.REQUEST.replace("/guild","/g")+"\\n"+ChatReply.WARNING;
+  assertEquals(CONFIRM,parser().read(CHAT+pair));
+  assertEquals(BLOCK,parser().read(CHAT+"Other: "+pair));
+  assertEquals(BLOCK,parser().read(CHAT+pair+" extra"));
+  assertEquals(BLOCK,parser().read(CHAT+pair.replace("действия","передачи")));
+  ChatReply reply=parser();
+  assertEquals(SUCCESS,reply.read(OK));
+  assertEquals(WAIT,reply.read(CHAT+"Other: hello"));
+  assertEquals(BLOCK,reply.read(A));
+ }
  @Test public void directSuccess(){
   assertEquals("Owner",ChatReply.account(ChatReply.record(LOG+"Setting user: Owner")));
   assertEquals(SUCCESS,parser().read(OK));

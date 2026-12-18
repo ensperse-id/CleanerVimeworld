@@ -12,7 +12,18 @@ final class ChatReply {
  private static final Pattern USER=Pattern.compile("Setting user: ([a-zA-Zа-яА-ЯёЁ0-9_]{1,32})");
  static String record(String line){
   Matcher m=RECORD.matcher(line);
-  return m.matches()?m.group(1).replaceAll("§[0-9A-FK-ORa-fk-or]","").trim():"";
+  return m.matches()?clean(m.group(1)):"";
+ }
+ private static String clean(String value){
+  return value.replaceAll("§[0-9A-FK-ORa-fk-or]","").replaceAll("[\\p{Zs}\\t]+"," ").trim();
+ }
+ private static final Pattern PROMPT=Pattern.compile(
+  "Для подтверждения действия напишите /g(?:uild)? confirm[.!]?");
+ private static final Pattern JOINED=Pattern.compile(
+  "("+PROMPT.pattern()+")(?: | ?\\\\(?:r\\\\)?n ?)"+Pattern.quote(WARNING));
+ static boolean sensitive(String message){
+  return message.contains("/guild confirm")||message.contains("/g confirm")||
+    message.contains(WARNING)||message.contains("из гильдии");
  }
  static String account(String record){
   Matcher m=USER.matcher(record);
@@ -30,33 +41,39 @@ final class ChatReply {
   success=Pattern.compile("(?:(?:Вы исключили|"+Pattern.quote(actor)+" исключил(?:а)?) (?:игрока )?"+name+
    " из гильдии|(?:Игрок )?"+name+" (?:был )?исключ[её]н из гильдии)[.!]?",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
  }
- private Result block(){finished=true;return Result.BLOCK;}
+ private String reason="Несколько ответов сервера";
+ String reason(){return reason;}
+ private Result block(String why){finished=true;reason=why;return Result.BLOCK;}
  Result read(String line){
-  if(finished)return record(line).startsWith("[CHAT] ")?Result.BLOCK:Result.WAIT;
   String s=record(line);
-  if(sessionChange(s))return block();
+  if(sessionChange(s))return block("Сессия изменилась");
   if(!s.startsWith("[CHAT] ")){
-   if(requested&&line.trim().equals(WARNING))s="[CHAT] "+WARNING;
+   if(requested&&clean(line).equals(WARNING))s="[CHAT] "+WARNING;
    else return Result.WAIT;
   }
   String msg=s.substring(7).replaceFirst("^(?:Гильдия > |\\[Гильдия\\] |VimeWorld > )","").trim();
-  if(msg.equals(REQUEST)||msg.equals(REQUEST+" "+WARNING)){
-   if(requested||confirmed)return block();
+  if(finished)return sensitive(msg)||success.matcher(msg).matches()?Result.BLOCK:Result.WAIT;
+  boolean joined=JOINED.matcher(msg).matches();
+  if(joined||PROMPT.matcher(msg).matches()){
+   if(requested||confirmed)return block("Повторный запрос подтверждения");
    requested=true;
-   if(msg.equals(REQUEST))return Result.WAIT;
+   if(!joined)return Result.WAIT;
    msg=WARNING;
   }
   if(msg.equals(WARNING)){
-   if(!requested||confirmed)return block();
+   if(!requested||confirmed)return block("Предупреждение без нового запроса");
    requested=false;confirmed=true;return Result.CONFIRM;
   }
+  if(requested)return block("После запроса нет ожидаемого предупреждения");
   if(success.matcher(msg).matches()){
-   if(requested)return block();
    finished=true;return Result.SUCCESS;
   }
-  if(requested||msg.contains("/guild confirm")||msg.contains("/g confirm")||
-    msg.contains("из гильдии")||msg.contains("нет прав")||msg.contains("недостаточно прав")||
-    msg.contains("не состоит в гильдии")||msg.contains("не найден")||msg.contains("не можете исключить"))return block();
+  if(msg.contains("/guild confirm")||msg.contains("/g confirm")||msg.contains(WARNING))
+   return block("Не распознан формат запроса подтверждения");
+  if(msg.contains("из гильдии"))return block("Не удалось сверить исключение с ником");
+  if(msg.contains("нет прав")||msg.contains("недостаточно прав")||
+    msg.contains("не состоит в гильдии")||msg.contains("не найден")||msg.contains("не можете исключить"))
+   return block("Возможен отказ сервера");
   return Result.WAIT;
  }
 }

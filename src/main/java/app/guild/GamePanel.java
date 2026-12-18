@@ -289,8 +289,8 @@ final class GamePanel {
    if(!ready()||SystemClock.elapsedRealtime()>=deadline){abort("Результат неизвестен. Проверь чат");return;}
    ChatReply.Result result=log.read(response);
    if(result==ChatReply.Result.WAIT){timer.postDelayed(this::readReply,230);return;}
-   awaiting=false;
    if(result==ChatReply.Result.CONFIRM&&!confirming){
+    awaiting=false;
     confirming=true;
     update(target+" · подтверждение");
     timer.postDelayed(()->{
@@ -298,9 +298,9 @@ final class GamePanel {
      else abort("Запрос подтверждения изменился");
     },350);
    }else if(result==ChatReply.Result.SUCCESS){
-    target=null;response=null;
+    awaiting=false;target=null;response=null;
     host.js("completed("+run+","+serial+")");
-   }else abort("Неоднозначный ответ. Проверь чат");
+   }else abort(response.reason());
   }catch(Exception e){abort("Сессия изменилась или журнал недоступен");}
  }
  void abort(String reason){

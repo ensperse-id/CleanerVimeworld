@@ -43,6 +43,33 @@ public class GameLogTest {
    assertEquals(SUCCESS,log.read(reply));
   }
  }
+ @Test public void escapedOrRealLineBreak()throws Exception{
+  for(String separator:new String[]{"\\n","\\r\\n","\n","  "}){
+   message("§e"+ChatReply.REQUEST+"§r"+separator+"§c"+ChatReply.WARNING+"§r");
+   ChatReply reply=new ChatReply("Owner","TestUser");
+   assertEquals(CONFIRM,log.read(reply));
+   assertEquals(WAIT,log.read(reply));
+   message(ChatReply.REQUEST);
+   assertEquals(BLOCK,log.read(reply));
+  }
+ }
+ @Test public void splitWriteMustFinishBeforeConfirmation()throws Exception{
+  message(ChatReply.REQUEST);message(ChatReply.WARNING);
+  append(PREFIX+"[CHAT] Other: ");
+  ChatReply reply=new ChatReply("Owner","TestUser");
+  assertEquals(WAIT,log.read(reply));
+  append("hello\n");
+  assertEquals(CONFIRM,log.read(reply));
+  assertEquals(WAIT,log.read(reply));
+ }
+ @Test public void incompleteConflictingRecord()throws Exception{
+  message(ChatReply.REQUEST);message(ChatReply.WARNING);
+  append(PREFIX+"[CHAT] Other: ");
+  ChatReply reply=new ChatReply("Owner","TestUser");
+  assertEquals(WAIT,log.read(reply));
+  append(ChatReply.REQUEST+"\n");
+  assertEquals(BLOCK,log.read(reply));
+ }
  @Test public void unrelatedPrompt()throws Exception{
   message(ChatReply.REQUEST);assertEquals(BLOCK,log.read(null));
  }
