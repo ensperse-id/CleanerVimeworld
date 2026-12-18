@@ -35,8 +35,29 @@ final class ChatReply {
    s.startsWith("Connecting with ")||s.startsWith("Changing server")||s.startsWith("Kicked ");
  }
  private final Pattern success;
+ private final String target;
+ private boolean paired;
+ private int sentCount;
+ static ChatReply pair(String actor,String target){
+  ChatReply reply=new ChatReply(actor,target);
+  reply.paired=true;
+  return reply;
+ }
+ String command(){
+  if(!paired||sentCount>=2)throw new IllegalStateException();
+  return sentCount==0?"/g kick "+target:"/guild confirm";
+ }
+ // Only a completed Enter advances the pair. Log messages cannot schedule input.
+ boolean sent(){
+  if(!paired||sentCount>=2)throw new IllegalStateException();
+  return ++sentCount==1;
+ }
+ boolean confirming(){return paired&&sentCount==1;}
+ boolean succeeded(){return succeeded;}
+ private boolean succeeded;
  private boolean requested,confirmed,finished;
  ChatReply(String actor,String target){
+  this.target=target;
   String name=Pattern.quote(target);
   success=Pattern.compile("(?:(?:Вы исключили|"+Pattern.quote(actor)+" исключил(?:а)?) (?:игрока )?"+name+
    " из гильдии|(?:Игрок )?"+name+" (?:был )?исключ[её]н из гильдии)[.!]?",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
@@ -52,6 +73,8 @@ final class ChatReply {
    else return Result.WAIT;
   }
   String msg=s.substring(7).replaceFirst("^(?:Гильдия > |\\[Гильдия\\] |VimeWorld > )","").trim();
+  if(paired&&(msg.contains("/guild confirm")||msg.contains("/g confirm")||msg.contains(WARNING)))
+   return Result.WAIT;
   if(finished)return sensitive(msg)||success.matcher(msg).matches()?Result.BLOCK:Result.WAIT;
   boolean joined=JOINED.matcher(msg).matches();
   if(joined||PROMPT.matcher(msg).matches()){
@@ -66,7 +89,7 @@ final class ChatReply {
   }
   if(requested)return block("После запроса нет ожидаемого предупреждения");
   if(success.matcher(msg).matches()){
-   finished=true;return Result.SUCCESS;
+   succeeded=true;finished=true;return Result.SUCCESS;
   }
   if(msg.contains("/guild confirm")||msg.contains("/g confirm")||msg.contains(WARNING))
    return block("Не распознан формат запроса подтверждения");

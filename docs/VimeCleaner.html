@@ -760,7 +760,7 @@ el('form').onsubmit=e=>{
   el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
   el('startGuild').textContent='Гильдия · '+el('guild').value.trim()+
    (el('bots').checked?' · Учитываем стандартные скины Алекс и Стива':'')
-  el('startInfo').textContent='Сначала проверь очередь. Нажми «Запуск», чтобы открыть панель. Нажатие «Старт» в игре начнёт исключать игроков. Отменить исключение нельзя.'
+  el('startInfo').textContent='Проверь очередь. После «Старт» в игре за каждым /g kick следует /guild confirm без ожидания запроса. Заверши другие действия гильдии заранее, иначе можно подтвердить их. Отменить исключение нельзя.'
   el('reviewQueue').onclick=()=>{
    if(!startDialog.open)return
    startDialog.close()

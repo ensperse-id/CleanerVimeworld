@@ -185,7 +185,7 @@ final class GamePanel {
  private String target,stagedCommand;
  private AccessibilityNodeInfo stagedEditor;
  private ChatReply response;
- private boolean awaiting,confirming;
+ private boolean awaiting;
  private long deadline,inputDeadline;
  private android.view.inputmethod.EditorInfo previousEditor;
  private GameEditor input;
@@ -233,18 +233,23 @@ final class GamePanel {
  }
  private boolean unchanged(){
   try{
-   return log!=null&&log.read(null)==ChatReply.Result.WAIT&&log.complete();
+   if(log==null)return false;
+   if(response!=null&&response.confirming()){
+    // Preserve an early result and continue checking the session between Enters.
+    return log.read(response)!=ChatReply.Result.BLOCK&&log.complete();
+   }
+   return log.read(null)==ChatReply.Result.WAIT&&log.complete();
   }catch(Exception e){return false;}
  }
  void kick(int run,int serial,int user,String name){
   if(closed)return;
   if(!checking(guild,user)||!ready()||server==null||!name.equals(approved.get(user))||
-    name.equalsIgnoreCase(actor)||typing||awaiting||!attempted.add(user)){
+    name.equalsIgnoreCase(actor)||response!=null||typing||awaiting||!attempted.add(user)){
    abort("Сессия или очередь изменилась");return;
   }
   if(!unchanged()){abort("Смена сессии или постороннее подтверждение");return;}
   this.run=run;this.serial=serial;target=name;
-  response=new ChatReply(actor,name);confirming=false;
+  response=ChatReply.pair(actor,name);
   deadline=SystemClock.elapsedRealtime()+timeout;
   openChat();
  }
@@ -253,7 +258,7 @@ final class GamePanel {
   if(!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
    abort("Чат или сессия изменились");return;
   }
-  String command=confirming?"/guild confirm":"/g kick "+target;
+  String command=response.command();
   AccessibilityNodeInfo n=editor("");
   if(n==null||Build.VERSION.SDK_INT<30||!supportsEnter(n)){
    if(!viaKeyboard(command))return;
@@ -280,6 +285,19 @@ final class GamePanel {
 
   typing=false;awaiting=true;
   deadline=SystemClock.elapsedRealtime()+timeout;
+  if(response.sent()){
+   update(target+" · подтверждение");
+   // Let the keyboard close and the landscape controls return to their positions.
+   timer.postDelayed(()->{
+    if(closed)return;
+    if(!ready()||!unchanged()||SystemClock.elapsedRealtime()>=deadline){
+     abort("Не удалось продолжить подтверждение. Проверь чат");return;
+    }
+    awaiting=false;
+    openChat();
+   },650);
+   return;
+  }
   update(target+" · ждём ответ");
   timer.postDelayed(this::readReply,200);
  }
@@ -288,24 +306,15 @@ final class GamePanel {
   try{
    if(!ready()||SystemClock.elapsedRealtime()>=deadline){abort("Результат неизвестен. Проверь чат");return;}
    ChatReply.Result result=log.read(response);
-   if(result==ChatReply.Result.WAIT){timer.postDelayed(this::readReply,230);return;}
-   if(result==ChatReply.Result.CONFIRM&&!confirming){
-    awaiting=false;
-    confirming=true;
-    update(target+" · подтверждение");
-    timer.postDelayed(()->{
-     if(!closed&&ready()&&unchanged()&&SystemClock.elapsedRealtime()<deadline)openChat();
-     else abort("Запрос подтверждения изменился");
-    },350);
-   }else if(result==ChatReply.Result.SUCCESS){
-    awaiting=false;target=null;response=null;
-    host.js("completed("+run+","+serial+")");
-   }else abort(response.reason());
+   if(result==ChatReply.Result.BLOCK){abort(response.reason());return;}
+   if(!response.succeeded()||!log.complete()){timer.postDelayed(this::readReply,230);return;}
+   awaiting=false;target=null;response=null;
+   host.js("completed("+run+","+serial+")");
   }catch(Exception e){abort("Сессия изменилась или журнал недоступен");}
  }
  void abort(String reason){
   if(closed)return;
-  boolean unknown=target!=null&&(awaiting||confirming||stagedEditor!=null);
+  boolean unknown=target!=null&&(awaiting||response!=null&&response.confirming()||stagedEditor!=null);
   String msg=reason+(unknown?" · не повторяй команду до проверки чата":"");
   finish(msg);
   if(!terminal)host.toast(msg);
@@ -329,7 +338,7 @@ final class GamePanel {
   inputDeadline=opened+delay+Math.min(timeout,4500);
   if(!dev)inputDeadline=Math.min(inputDeadline,deadline);
   if(dev){old.addAll(links(root));card.action.setEnabled(false);}
-  else update(target+(confirming?" · подтверждение":" · открываем чат"));
+  else update(target+(response.confirming()?" · подтверждение":" · открываем чат"));
   Path path=new Path();path.moveTo(r.left+r.width()*x/100,r.top+r.height()*y/100);
   GestureDescription tap=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,70)).build();
   if(!service.dispatchGesture(tap,new AccessibilityService.GestureResultCallback(){
@@ -482,7 +491,7 @@ final class GamePanel {
  }
  private void abortAndHide(){
   boolean cancel=!calibrating&&!dev;
-  boolean unknown=target!=null&&(awaiting||confirming||stagedEditor!=null);
+  boolean unknown=target!=null&&(awaiting||response!=null&&response.confirming()||stagedEditor!=null);
   close();
   if(cancel)host.js(unknown?"queue?.stop('Остановлено · проверь чат перед повтором')":"queue?.stop()");
  }
