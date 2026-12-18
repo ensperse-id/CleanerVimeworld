@@ -162,9 +162,6 @@ footer{text-align:center;margin-top:12px}
 #setupCard button{margin-top:10px}
 #setupCard p{font-size:14px;margin:12px 0 6px}
 #setupCard small{margin:6px 0;line-height:1.5}
-#coordPair{display:flex;gap:12px;flex-wrap:wrap}
-#coordPair label{display:flex;align-items:center;gap:5px;flex:1}
-#coordPair input{width:64px}
 #permissionSteps{margin:10px 0}
 #permissionHelp #later{background:transparent;color:#aec4df}
 #restrictedHelp:not([hidden]) + #permissionSteps{list-style:disc;padding-left:28px}
@@ -181,6 +178,8 @@ footer{text-align:center;margin-top:12px}
 #manualLog{margin-top:8px;font-size:14px}
 #manualLog summary{padding:9px 0;color:#a6dcff}
 #setupCard #logFeedback{color:#ffd69d}
+#folderHelp code{display:block;color:#a6dcff;overflow-wrap:anywhere;user-select:text;font-size:13px}
+#setupCoords{margin-top:12px;border-top:1px solid #273655}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -241,21 +240,24 @@ footer{text-align:center;margin-top:12px}
 <button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
 <div id=setupLog>
 <p><b>Журнал VimeWorld</b> нужен для проверки ника и ответов сервера.</p>
-<small id=folderHelp>Нажми «Найти журнал», затем «Использовать эту папку». Если открылся другой раздел, выбери ☰ → VimeWorld. Файл найдём сами.</small>
+<div id=folderHelp>
+<small>Папка игры во внутренней памяти</small>
+<code>Android/data/<wbr>com.vimeworld.launcher/<wbr>files/</code>
+<small>После «Найти журнал» открой ☰ слева вверху → VimeWorld → «Использовать эту папку». Найдём latest.log внутри.</small>
+<small>Видишь название телефона и серую кнопку? Это корень памяти. Выбери VimeWorld в боковом меню. Создавать папку не нужно.</small>
+</div>
 <button type=button id=journalState onclick="Native.findLog()">Найти журнал</button>
 <small id=logFeedback role=status></small>
 <details id=manualLog>
 <summary>Выбрать файл вручную</summary>
-<small>Открой ☰ → VimeWorld → .minecraft → logs → latest.log. Если раздела VimeWorld нет, клиент не предоставил доступ к папке.</small>
+<small>Открой ☰ → VimeWorld и выбери latest.log. Если раздела нет и здесь, подключить журнал этим способом нельзя.</small>
 <button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать latest.log</button>
 </details>
 </div>
 <div id=setupCoords>
-<p>Центр кнопки чата в игре, в процентах от левого верхнего угла</p>
-<div id=coordPair><label>X, %<input type=number inputmode=decimal required id=x min=0.1 max=30 step=0.1></label>
-<label>Y, %<input type=number inputmode=decimal required id=y min=1 max=99 step=0.1></label>
-</div>
-<small>X от 0,1 до 30 % · Y от 1 до 99 %</small>
+<input type=hidden id=x><input type=hidden id=y>
+<button type=button id=calibrate onclick="pickChat()">Указать кнопку чата</button>
+<small id=chatHint></small>
 </div>
 </section>
 <small>Изменения сохраняются автоматически.</small>
@@ -265,9 +267,9 @@ footer{text-align:center;margin-top:12px}
 <h2 id=permissionTitle></h2>
 <p id=permissionReason></p>
 <div id=restrictedHelp hidden>
-<strong>1. Разреши доступ на Xiaomi</strong>
-<p>Открой карточку и прокрути до самого низа. Включи «Предоставить доступ к ограниченным настройкам» и вернись сюда.</p>
-<small>Уже включено? Перейди к шагу 2. На других телефонах проверь меню ⋮</small>
+<strong>1. Проверь ограничения Android</strong>
+<p>Открой карточку приложения. Внизу страницы или в меню ⋮ найди «Разрешить ограниченные настройки». Включи и вернись сюда.</p>
+<small>Если пункт уже включён или его нет, переходи к шагу 2.</small>
 <button type=button id=appInfo>Открыть карточку VimeUtilities</button>
 <strong>2. Включи службу</strong>
 </div>
@@ -321,7 +323,7 @@ footer{text-align:center;margin-top:12px}
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,journalChosen:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,findLog:help,chooseLog:help,kick:help,
+  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,journalChosen:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},findLog:help,chooseLog:help,kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   scanSkins(batch,json){
@@ -699,9 +701,30 @@ function openSetup(){
  el('prepare').showModal()
  el('prepare').scrollTop=0
 }
+let calibrating=false
 function coordinatesReady(){
- return ['x','y'].every(k=>el(k).validity.valid&&el(k).value)
+ const x=+el('x').value,y=+el('y').value
+ return x>0&&x<=30&&y>=1&&y<=99
 }
+function pickChat(){
+ if(calibrating){Native.cancelCalibration();return}
+ if(!Native.panelAllowed()||!Native.chatConnected())return
+ calibrating=true
+ setupChanged()
+ Native.calibrate()
+}
+function chatCalibrated(x,y){
+ if(!calibrating||!(x>0&&x<=30&&y>=1&&y<=99))return
+ el('x').value=x
+ el('y').value=y
+ savePrefs()
+ calibrationEnded()
+}
+function calibrationEnded(){
+ calibrating=false
+ setupChanged()
+}
+el('prepare').addEventListener('close',()=>{if(calibrating)Native.cancelCalibration()})
 function checkLaunch(error){
  const ready=setupChanged()
  error.hidden=ready
@@ -910,7 +933,11 @@ function setupChanged(){
  const log=Native.journalChosen()
  el('journalState').textContent=log?'✓ Журнал подключён · найти заново':'Найти журнал'
  el('folderHelp').hidden=log
- const complete=[access,overlay,log,coordinatesReady()].filter(Boolean).length
+ const point=coordinatesReady()
+ el('calibrate').disabled=!calibrating&&!(access&&overlay)
+ el('calibrate').textContent=calibrating?'Отменить настройку':point?'✓ Кнопка чата · изменить':'Указать кнопку чата'
+ el('chatHint').textContent=calibrating?'Вернись в MiniGames через недавние приложения. Дождись подсказки и коснись кнопки чата слева.':!access||!overlay?'Сначала включи панель и управление чатом.':point?'Положение сохранено.':'Вернись в игру с закрытым чатом. Когда появится подсказка, коснись кнопки чата слева. Команды не отправляются.'
+ const complete=[access,overlay,log,point&&!calibrating].filter(Boolean).length
  const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
  const ready=complete===4&&limits
  el('setupHint').textContent=!limits?'Проверь лимит и задержки в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 4'

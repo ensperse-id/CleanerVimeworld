@@ -1,25 +1,30 @@
 package app.guild;
-
+import java.util.*;
 import org.junit.Test;
 import static org.junit.Assert.*;
+import static app.guild.JournalPath.*;
 
 public class JournalPathTest {
  private static final String ROOT="/storage/emulated/0/Android/data/com.vimeworld.launcher/files";
- @Test public void resolvesOnlyTheGameLog(){
-  for(String root:new String[]{ROOT,"/storage/emulated/0/games/Amethyst"}){
-   String log=root+"/.minecraft/logs/latest.log";
-   for(String folder:new String[]{root,root+"/.minecraft",root+"/.minecraft/logs"})
-    assertEquals(log,JournalPath.resolve(root,folder,true));
-   assertEquals(log,JournalPath.resolve(root,log,false));
+ @Test public void actualFolders()throws Exception{
+  for(String sub:new String[]{"","/logs","/game/logs","/profiles/one/logs","/.minecraft/logs"}){
+   String file=ROOT+sub+"/latest.log";
+   assertEquals(file,find(ROOT,ROOT,parent->{
+    int next=file.indexOf('/',parent.length()+1);
+    return Collections.singletonList(next<0?new Entry(file,false):new Entry(file.substring(0,next),true));
+   }));
   }
  }
- @Test public void refusesOtherFoldersAndFiles(){
-  for(String path:new String[]{null,"","/storage/emulated/0/Download",ROOT+"2",ROOT+"/..",
-    ROOT+"/.minecraft/logs/../logs",ROOT+"/.minecraft/logs/old.log",ROOT+"/latest.log"}){
-   assertNull(JournalPath.resolve(ROOT,path,true));
-   assertNull(JournalPath.resolve(ROOT,path,false));
-  }
-  assertNull(JournalPath.resolve(ROOT,ROOT,false));
-  assertNull(JournalPath.resolve(ROOT,ROOT+JournalPath.LATEST,true));
+ @Test public void outsideAndMissing()throws Exception{
+  for(String path:new String[]{null,"","/storage/emulated/0/Download",ROOT+"2",ROOT+"/..",ROOT+"/logs/../logs"})
+   assertNull(find(ROOT,path,p->{throw new AssertionError();}));
+  assertNull(find(ROOT,ROOT,p->Arrays.asList(new Entry(ROOT+"/old.log",false),new Entry(ROOT+"2/latest.log",false))));
+ }
+ @Test public void multiple()throws Exception{
+  try{
+   find(ROOT,ROOT,p->p.equals(ROOT)?Arrays.asList(new Entry(p+"/one",true),new Entry(p+"/two",true)):
+     Collections.singletonList(new Entry(p+"/latest.log",false)));
+   fail();
+  }catch(java.io.IOException e){assertEquals("multiple",e.getMessage());}
  }
 }

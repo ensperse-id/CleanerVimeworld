@@ -158,9 +158,6 @@ footer{text-align:center;margin-top:12px}
 #setupCard button{margin-top:10px}
 #setupCard p{font-size:14px;margin:12px 0 6px}
 #setupCard small{margin:6px 0;line-height:1.5}
-#coordPair{display:flex;gap:12px;flex-wrap:wrap}
-#coordPair label{display:flex;align-items:center;gap:5px;flex:1}
-#coordPair input{width:64px}
 #permissionSteps{margin:10px 0}
 #permissionHelp #later{background:transparent;color:#aec4df}
 #restrictedHelp:not([hidden]) + #permissionSteps{list-style:disc;padding-left:28px}
@@ -177,3 +174,5 @@ footer{text-align:center;margin-top:12px}
 #manualLog{margin-top:8px;font-size:14px}
 #manualLog summary{padding:9px 0;color:#a6dcff}
 #setupCard #logFeedback{color:#ffd69d}
+#folderHelp code{display:block;color:#a6dcff;overflow-wrap:anywhere;user-select:text;font-size:13px}
+#setupCoords{margin-top:12px;border-top:1px solid #273655}

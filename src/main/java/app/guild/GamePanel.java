@@ -25,7 +25,7 @@ final class GamePanel {
  private TextView label;
  private Button play;
  private volatile boolean closed,playing;
- private boolean typing,waiting;
+ private boolean typing,waiting,calibrating;
  private int window=-1;
  private long expires,opened;
  private String line="Ожидание";
@@ -42,6 +42,11 @@ final class GamePanel {
    return "https".equals(u.getScheme())&&u.getRawUserInfo()==null&&u.getPort()==-1&&
     Arrays.asList("vimeworld.com","www.vimeworld.com","api.vimeworld.com","cp.vimeworld.com").contains(u.getHost());
   }catch(Exception e){return false;}
+ }
+ void cancelCalibration(){if(calibrating)close();}
+ void calibrate(){
+  calibrating=true;
+  waitForGame();
  }
  void waitForGame(){
   service.panel=this;
@@ -77,15 +82,22 @@ final class GamePanel {
    AccessibilityNodeInfo root=game();
    if(!android.provider.Settings.canDrawOverlays(host)){abort("Нет разрешения на панель");return;}
    if(!dev&&typing&&SystemClock.elapsedRealtime()>deadline){abort("Таймаут открытия чата");return;}
+   if(calibrating&&SystemClock.elapsedRealtime()>expires){stop();return;}
    if(box==null){
-    if(root!=null){
+    if(root!=null&&calibrating){
+     Rect bounds=new Rect();root.getBoundsInScreen(bounds);
+     if(bounds.width()>bounds.height()&&!hasEditor(root)){
+      window=root.getWindowId();
+      showCalibration(bounds);
+     }
+    }else if(root!=null){
      window=root.getWindowId();show();
     }else if(SystemClock.elapsedRealtime()>expires){
      host.toast("Откройте VimeWorld и зайдите на сервер MiniGames");stop();return;
     }
-   }else if(root==null||!online()){stop();return;}
+   }else if(root==null||(!calibrating&&!online())){stop();return;}
    if(waiting&&SystemClock.elapsedRealtime()>expires){
-    finishDev("Нет доступной ссылки. Проверь чат и введи DEV вручную.");return;
+    finishAndReturn("Нет доступной ссылки. Проверь чат и введи DEV вручную.");return;
    }
    timer.postDelayed(this::poll,350);
   }catch(Exception e){stop();}
@@ -98,10 +110,10 @@ final class GamePanel {
   if(root==null||SystemClock.elapsedRealtime()>expires)return;
   Set<String> fresh=links(root);
   fresh.removeAll(old);
-  if(fresh.size()>1){finishDev("Несколько ссылок. Проверь чат вручную.");return;}
+  if(fresh.size()>1){finishAndReturn("Несколько ссылок. Проверь чат вручную.");return;}
   if(fresh.size()==1){
    host.link=fresh.iterator().next();
-   finishDev("Проверь ссылку в VimeUtilities");
+   finishAndReturn("Проверь ссылку в VimeUtilities");
   }
  }
  private Set<String> links(AccessibilityNodeInfo root){
@@ -113,7 +125,7 @@ final class GamePanel {
   }
   return out;
  }
- private void finishDev(String message){
+ private void finishAndReturn(String message){
   host.notice=message;host.toast(message);close();
   // Bring only the existing utility task back. Never launch the game.
   try{
@@ -257,7 +269,7 @@ final class GamePanel {
   close();
   String msg=reason+(unknown?" · не повторяй команду до проверки чата":"");
   host.toast(msg);
-  if(!dev)host.js("queue?.stop("+org.json.JSONObject.quote(msg)+")");
+  if(!dev&&!calibrating)host.js("queue?.stop("+org.json.JSONObject.quote(msg)+")");
  }
  private void openChat(){
   if(typing||closed)return;
@@ -296,14 +308,14 @@ final class GamePanel {
    AccessibilityNodeInfo current=game();
    if(current==null||!online()){stop();return;}
    old.addAll(links(current));
-   if(!GuildKeys.sendCommand(opened,"/api dev")){finishDev("Нет доступа к чату. Проверь поле и введи /api dev вручную.");return;}
+   if(!GuildKeys.sendCommand(opened,"/api dev")){finishAndReturn("Нет доступа к чату. Проверь поле и введи /api dev вручную.");return;}
    waiting=true;expires=SystemClock.elapsedRealtime()+timeout;
    update("Ожидание ссылки DEV");return;
   }
   Bundle args=new Bundle();
   args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"/api dev");
   if(!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args)){
-   finishDev("Нет доступного поля чата. Отправь /api dev вручную.");return;
+   finishAndReturn("Нет доступного поля чата. Отправь /api dev вручную.");return;
   }
   timer.postDelayed(()->{
    if(closed)return;
@@ -315,7 +327,7 @@ final class GamePanel {
    waiting=true;expires=SystemClock.elapsedRealtime()+timeout;
    update("Ожидание ссылки DEV");
    if(!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()))
-    finishDev("Отправка недоступна. Проверь чат вручную.");
+    finishAndReturn("Отправка недоступна. Проверь чат вручную.");
   },200);
  }
  void update(String text){
@@ -327,6 +339,48 @@ final class GamePanel {
   float dp=service.getResources().getDisplayMetrics().density;
   b.setMinWidth((int)(48*dp));b.setMinimumWidth((int)(48*dp));b.setTextColor(Color.WHITE);
   b.setMinimumHeight((int)(44*dp));b.setMinHeight((int)(44*dp));b.setPadding(24,12,24,12);b.setBackgroundColor(0xff19569b);b.setOnClickListener(listener);actions.addView(b);return b;
+ }
+ private void showCalibration(Rect bounds){
+  box=new LinearLayout(service);
+  box.setGravity(Gravity.TOP|Gravity.END);
+  box.setPadding(16,24,24,0);
+  box.setBackgroundColor(0x26071730);
+  TextView hint=new TextView(service);
+  hint.setText("VimeUtilities · Коснись центра кнопки чата слева");
+  hint.setTextColor(Color.WHITE);hint.setTextSize(15);
+  hint.setPadding(24,22,24,22);hint.setBackgroundColor(0xf0102040);
+  hint.setMaxWidth(bounds.width()/2);
+  box.addView(hint);
+  actions=new LinearLayout(service);box.addView(actions);
+  button("Отмена",v->close());
+  layout.width=layout.height=WindowManager.LayoutParams.MATCH_PARENT;
+  layout.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+  if(Build.VERSION.SDK_INT>=28)layout.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+  final int slop=ViewConfiguration.get(service).getScaledTouchSlop();
+  box.setOnTouchListener(new View.OnTouchListener(){
+   float downX,downY;
+   boolean tap;
+   public boolean onTouch(View view,MotionEvent e){
+    if(closed)return true;
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+     downX=e.getRawX();downY=e.getRawY();tap=true;
+    }
+    if(e.getPointerCount()!=1||Math.hypot(e.getRawX()-downX,e.getRawY()-downY)>slop)tap=false;
+    if(e.getActionMasked()!=MotionEvent.ACTION_UP||!tap)return true;
+    try{
+     AccessibilityNodeInfo root=game();
+     if(root==null||hasEditor(root)){close();return true;}
+     Rect current=new Rect();root.getBoundsInScreen(current);
+     if(!bounds.equals(current)){close();return true;}
+     ChatPoint point=ChatPoint.fromTap(downX,downY,bounds.left,bounds.top,bounds.width(),bounds.height());
+     if(point==null){hint.setText("Коснись кнопки чата у левого края");return true;}
+     host.js("chatCalibrated("+point.x+","+point.y+")");
+     finishAndReturn("Кнопка чата сохранена");
+    }catch(RuntimeException ex){close();}
+    return true;
+   }
+  });
+  wm.addView(box,layout);
  }
  private void show(){
   box=new LinearLayout(service);box.setOrientation(LinearLayout.VERTICAL);
@@ -372,7 +426,9 @@ final class GamePanel {
  }
  boolean isClosed(){return closed;}
  void close(){
+  if(closed)return;
   closed=true;timer.removeCallbacksAndMessages(null);
+  if(calibrating)host.js("calibrationEnded()");
   if(stagedEditor!=null){
    try{
     AccessibilityNodeInfo field=editor(stagedCommand);

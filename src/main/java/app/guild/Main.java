@@ -119,7 +119,7 @@ public class Main extends Activity {
   if(!folder)i.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
   i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-    DocumentsContract.buildDocumentUri(GameLog.AUTHORITY,gameRoot()+JournalPath.LOGS));
+    DocumentsContract.buildDocumentUri(GameLog.AUTHORITY,gameRoot()));
   i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
   try{startActivityForResult(i,folder?PICK_FOLDER:PICK_LOG);}
   catch(ActivityNotFoundException|SecurityException e){logFeedback("Выбор недоступен. Попробуй ручной выбор файла.");}
@@ -146,11 +146,18 @@ public class Main extends Activity {
   String message="Журнал не найден. Зайди в MiniGames и повтори поиск или выбери файл вручную.";
   try{
    String selected=folder?DocumentsContract.getTreeDocumentId(grant):DocumentsContract.getDocumentId(grant);
-   String id=JournalPath.resolve(gameRoot(),selected,folder);
-   if(id==null){
-    message=folder?"Выбери папку VimeWorld, .minecraft или logs.":"Выбери оригинал .minecraft → logs → latest.log в VimeWorld.";
-    return;
-   }
+   String id=folder?JournalPath.find(gameRoot(),selected,parent->{
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(grant,parent);
+    java.util.List<JournalPath.Entry> entries=new java.util.ArrayList<>();
+    try(android.database.Cursor c=resolver.query(children,new String[]{
+      DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null)){
+     if(c==null)throw new IOException();
+     while(c.moveToNext())entries.add(new JournalPath.Entry(c.getString(0),
+       DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(1))));
+    }
+    return entries;
+   }):selected;
+   if(!JournalPath.journal(gameRoot(),id))return;
    Uri file=folder?DocumentsContract.buildDocumentUriUsingTree(grant,id):grant;
    // Only open the expected file via the user-authorized provider. Never scan unrelated directories.
    try(android.os.ParcelFileDescriptor fd=resolver.openFileDescriptor(file,"r")){
@@ -165,8 +172,9 @@ public class Main extends Activity {
    message="Журнал найден и подключён";
   }catch(SecurityException e){
    message="Нет доступа к журналу. Попробуй выбрать файл вручную.";
-  }catch(IOException|RuntimeException ignored){
-   // A missing log must not replace the previous binding.
+  }catch(IOException|RuntimeException error){
+   if("multiple".equals(error.getMessage()))message="Найдено несколько журналов. Выбери папку текущей игры.";
+   if("limit".equals(error.getMessage()))message="Слишком много папок. Выбери папку с журналом или сам latest.log.";
   }finally{
    findingLog=false;
    logFeedback(message);
@@ -249,6 +257,22 @@ public class Main extends Activity {
   @JavascriptInterface public void token(){runOnUiThread(Main.this::tokenDialog);}
   @JavascriptInterface public void verify(){verifyToken("");}
   @JavascriptInterface public void remove(){work.execute(()->{api.remove();toast("Токен удалён");});}
+  @JavascriptInterface public void calibrate(){
+   runOnUiThread(()->{
+    if(!available()||!overlayAllowed()||panel!=null&&!panel.isClosed()){
+     js("calibrationEnded()");return;
+    }
+    Prompt service=Prompt.active;
+    if(service==null){js("calibrationEnded()");return;}
+    panel=new GamePanel(Main.this,service,false,0,0,0,0);
+    panel.calibrate();
+    toast("Вернись в игру через недавние приложения и коснись кнопки чата");
+    if(Prompt.lastWasGame)moveTaskToBack(true);
+   });
+  }
+  @JavascriptInterface public void cancelCalibration(){
+   runOnUiThread(()->{if(panel!=null)panel.cancelCalibration();});
+  }
   @JavascriptInterface public void automatic(float x,float y,int delay,int timeout){
    if(!overlayAllowed()){overlayPermission();return;}
    if(available())runOnUiThread(()->installPanel(true,x,y,delay,timeout));
