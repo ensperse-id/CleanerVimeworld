@@ -31,9 +31,6 @@ function landscape(){
   for(let j=0;j<3;j++)rect(x+3,y+4+7*j,1,3,'#ffbf91')
   rect(x+3,y-12,1,12,'#15224a');rect(x+4,y-12,7,4,'#ff549c');rect(x+10,y-11,3,4,'#da447e')
  }
- const cube=['...aaaaaaa...','..abbbbbbbc..','.abdddddddce.','abdddddddceef','aaaaaaaaaaeff','aggggggggheff','agiiiiiiiheff','agijjjjjiheff','agijjjjjiheff','agiiiiiiihef.','agggggggghf..','ahhhhhhhhh...']
- const colors={a:'#cbfaff',b:'#91e9ff',c:'#64ceff',d:'#51c4ff',e:'#348aff',f:'#1941b2',g:'#467aff',h:'#3053db',i:'#43caff',j:'#94ffff'}
- cube.forEach((row,y)=>[...row].forEach((v,x)=>{if(colors[v])rect(95+2*x,8+2*y,2,2,colors[v])}))
  const glyphs={V:'111111111111111011101000100',I:'1111100100001000010011111',M:'1000111011101011000110001',E:'1111110000111101000011111',C:'1111110000100001000011111',L:'1000010000100001000011111',A:'0111010001111111000110001',N:'1000111001101011001110001',R:'1111010001111101010010011'}
  glyphs.V='1000110001100010101000100'
  glyphs.U='1000110001100011000101110';glyphs.T='1111100100001000010000100';glyphs.S='0111110000011100000111110'

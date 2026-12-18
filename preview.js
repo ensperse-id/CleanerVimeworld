@@ -14,10 +14,10 @@ function demo(){
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)
-   ;['Player','SnowPeak','RiverFox','Storm','Crystal'].forEach((username,i)=>{
-    const p={id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0][i]*86400,level:i*4+2,playedSeconds:i*14000}
+   ;['Player','SnowPeak','RiverFox','Storm','Crystal','NorthWind','Ember'].forEach((username,i)=>{
+    const p={id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0,28,21][i]*86400,level:i*4+2,playedSeconds:i*14000}
     g.live[p.id]=p
-    g.members.push({user:p,status:i?'MEMBER':'LEADER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
+    g.members.push({user:p,status:({0:'LEADER',5:'ELDER',6:'DEPUTY'})[i]||'MEMBER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
    })
    window.sample=g
    done(JSON.stringify(g))

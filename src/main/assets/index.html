@@ -5,12 +5,19 @@
 <link rel=stylesheet href=style.css>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
+<svg id=brand aria-hidden=true viewBox="0 0 32 32">
+<path fill="#102957" d="M3,0H29V3H32V29H29V32H3V29H0V3H3Z"/>
+<path fill="#51C4FF" d="M9,5H23V7H25V9H27V25H25V27H7V25H5V9H7V7H9Z"/>
+<path fill="#CBFAFF" d="M9,5H23V7H9ZM7,7H9V9H7ZM5,9H7V11H5ZM5,11H25V13H5Z"/>
+<path fill="#348AFF" d="M7,13H25V25H7ZM25,9H27V23H25Z"/>
+<path fill="#FFFFFF" d="M10,15H13V19H15V21H17V19H19V15H22V19H20V21H18V23H14V21H12V19H10Z"/>
+</svg>
 <button id=gear aria-label="Настройки" onclick="optionsOpen()"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx=9 cy=7 r=2.5 /><circle cx=15 cy=17 r=2.5 /></svg></button>
 </header>
 <main><form id=form>
 <div id=player>
 <select id=kind aria-label="Искать по"><option value=name>Название</option><option value=tag>Тег</option><option value=id>ID</option></select>
-<input id=guild required placeholder="Гильдия" aria-label="Гильдия" maxlength=64 autocomplete=off></div>
+<input id=guild required placeholder="Название гильдии" aria-label="Название гильдии" maxlength=64 autocomplete=off autocapitalize=none spellcheck=false enterkeyhint=search></div>
 <button type=button id=api onclick="optionsOpen()">API</button>
 <div class=title><h2>Условия чистки</h2>
 <select id=mode aria-label="Сочетание условий"><option value="Все включённые условия">Все сразу</option><option value="Хотя бы одно">Любое</option><option value="Минимум из включённых">Минимум N</option></select></div>
@@ -18,7 +25,15 @@
 <section id=filters></section>
 <details><summary><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Исключения</summary>
 <input id=keep aria-label="Исключения" placeholder="Ники через запятую">
-<small>Пропускаем игроков онлайн, участников с особыми ролями или неполными данными.</small></details>
+<details id=roleOptions>
+<summary>Не исключать по роли</summary>
+<label>Лидер <span>Всегда</span></label>
+<label>Заместитель<input id=protectDeputy type=checkbox role=switch checked></label>
+<label>Офицер <span>Всегда</span></label>
+<label>Старейшина<input id=protectElder type=checkbox role=switch checked></label>
+<small>Если выключить защиту роли, её участников проверим по общим условиям.</small>
+</details>
+<small>Игроков онлайн, участников с неизвестной ролью или неполными данными пропускаем всегда.</small></details>
 <button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
 <small style="text-align:center">Проверка никого не исключает</small>
 <button id=start>Начать чистку</button></form>
@@ -26,7 +41,9 @@
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
-<dialog id=options>
+<dialog id=options aria-labelledby=settingsTitle>
+<div class=settingsBar><h2 id=settingsTitle>Настройки</h2>
+<button type=button id=closeOptions aria-label="Закрыть настройки" onclick="el('options').close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
 <h2>API VimeWorld</h2><small id=connection></small>
 <button onclick="Native.token()">Ввести или заменить токен DEV</button>
 <button onclick="automatic()">Получить автоматически</button>
@@ -74,10 +91,31 @@ fields.forEach((s,i)=>{
 const controls=[...document.querySelectorAll('input,select')]
 const prefs=JSON.parse(Native.settings())
 controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
+function guildField(){
+ const field=el('guild'),kind=el('kind').value
+ field.placeholder={name:'Название гильдии',tag:'Тег гильдии',id:'ID гильдии'}[kind]
+ field.setAttribute('aria-label',field.placeholder)
+ field.inputMode=kind==='id'?'numeric':'text'
+ if(kind==='id')field.pattern='[1-9][0-9]*'
+ else field.removeAttribute('pattern')
+}
+guildField()
+el('kind').addEventListener('change',guildField)
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+document.addEventListener('pointerdown',event=>{
+ const target=event.target.closest('button:not(:disabled),summary,select,.row label')
+ if(!target||reducedMotion.matches||!target.animate)return
+ target.animate([
+  {transform:'scale(1)'},
+  {transform:'scale(.965)',filter:'brightness(1.3)',offset:.3},
+  {transform:'scale(1)'}
+ ],{duration:260,easing:'ease-out'})
+})
 let rules,stamp,clean,queue,copyRequest,generation=0
 function optionsOpen(){
  el('log').textContent=Native.history()
  el('options').showModal()
+ el('options').scrollTop=0
 }
 function status(){
  el('connection').textContent=el('api').textContent='API · '+Native.status()
@@ -113,7 +151,7 @@ el('form').onsubmit=e=>{
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
  const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
  if(!filters.length||min>filters.length||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
- rules={filters,min,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
+ rules={filters,min,protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
  lock(true);el('msg').textContent='Проверяем состав и онлайн…'
  el('msg').scrollIntoView({block:'start'});Native.load(el('kind').value,el('guild').value.trim())
@@ -127,7 +165,7 @@ function done(s){
  el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
  for(const row of rows){
  const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
- box.textContent=row.name;desc.textContent=row.hits.join(' • ')
+ box.textContent=row.name+({ELDER:' · Старейшина',DEPUTY:' · Заместитель'}[row.role]||'');desc.textContent=row.hits.join(' • ')
  btn.textContent='Скопировать /g kick '+row.name
  btn.onclick=()=>{
  if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
@@ -188,7 +226,7 @@ function checked(run,serial,data){
   if(Date.now()-time>15000||document.hidden)return
   try{
    const fresh=select(JSON.parse(data),rules,Date.now()/1000)
-   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name)return
+   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name||fresh[0].role!==row.role)return
    Native.copy(row.name,el('client').value.trim())
    btn.textContent='Скопировано · '+row.name
   }catch(e){btn.textContent='Ошибка API · обнови состав'}

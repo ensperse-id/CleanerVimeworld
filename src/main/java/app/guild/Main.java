@@ -25,10 +25,22 @@ public class Main extends Activity {
   super.onCreate(b);
   api=new Api(this);
   view=new WebView(this);
-  view.setOnApplyWindowInsetsListener((v,i)->{
-   v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
+  // Keep the entire WebView, including modal dialogs, inside the safe area.
+  FrameLayout safeArea=new FrameLayout(this);
+  safeArea.setBackgroundColor(0xff081934);
+  safeArea.addView(view);
+  safeArea.setOnApplyWindowInsetsListener((v,i)->{
+   if(android.os.Build.VERSION.SDK_INT>=30){
+    android.graphics.Insets edges=i.getInsets(WindowInsets.Type.systemBars()|
+     WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+    v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+    return WindowInsets.CONSUMED;
+   }
+   v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+    i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+   return i.consumeSystemWindowInsets();
   });
-  setContentView(view);
+  setContentView(safeArea);
   view.getSettings().setJavaScriptEnabled(true);
   view.getSettings().setAllowFileAccess(false);
   view.getSettings().setAllowContentAccess(false);

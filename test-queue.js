@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const Queue=require('./src/main/assets/queue')
 const {KickTransaction:Kick}=Queue
-const rows=[1,2,3].map(id=>({id,name:'User'+id,hits:['Вклад < 50']}))
+const rows=[1,2,3].map(id=>({id,role:'MEMBER',name:'User'+id,hits:['Вклад < 50']}))
 const s={account:7,guild:22,server:'MiniGames',connected:true,foreground:true}
 const prompt={sequence:5,target:1,source:'system',action:'kick',result:'prompt',text:Kick.prompt}
 function sent(){
@@ -50,7 +50,7 @@ async function test(){
  q.result(calls[1],rows[0]);q.result(calls[1],rows[0])
  await wait(15)
  assert.equal(calls.length,3)
- q.result(calls[2],rows[2])
+ q.result(calls[2],{...rows[1],role:'ELDER'})
  assert.equal(q.index,2);assert.equal(q.errors,1);assert.equal(finished,1)
  const b=create();b.start();b.stop();b.result(calls.at(-1),rows[0]);assert.equal(b.index,0)
  const c=create();c.start();c.result(c.serial,null,'Ошибка API')

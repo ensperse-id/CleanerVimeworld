@@ -9,13 +9,17 @@ button{background:#1a3054;font-weight:600;border-radius:15px;min-height:46px;pad
 button:active{filter:brightness(1.28)}
 button:disabled{opacity:.6}
 svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;vertical-align:middle}
-#gear{position:absolute;right:14px;top:12px;border-radius:50%;width:44px;min-height:44px;background:#08193499;border:1px solid #ffffff26}
+#gear{position:absolute;right:4.5%;top:clamp(6px,calc(14vw - 37px),20px);border-radius:50%;width:44px;min-height:44px;background:#081934d9;border:1px solid #ffffff26}
 main{margin:-12% 4.5% 0;position:relative}
 #player,section,details,article{background:#0e192e;border:1px solid #273655;border-radius:19px;overflow:hidden}
-#player{display:flex;align-items:center;gap:12px;background:#101d36f7;padding:0 15px;color:#84caff;border-color:#416093}
+#brand{position:absolute;top:7%;left:50%;transform:translateX(-50%);width:13%;height:auto;stroke:none}
+#player{display:flex;align-items:center;gap:10px;background:#101d36f7;padding:6px 10px;color:#84caff;border-color:#416093}
+#player:focus-within{border-color:#77caff;box-shadow:0 0 0 3px #389aff33}
+#player :focus{outline:none}
+#kind:focus-visible{box-shadow:inset 0 0 0 2px #77caff}
 input{background:#1c2b45;padding:11px;border-radius:11px;font-size:16px;min-height:43px}
 input::placeholder{color:#a6bbd9}
-#guild{width:100%;height:56px;padding:0;background:transparent;color:white}
+#guild{flex:1 1 0;width:0;height:46px;padding:0 3px;font-size:15px;background:transparent;color:white}
 h2{font-size:20px;letter-spacing:-.4px;margin:0}
 .title{display:flex;justify-content:space-between;align-items:center;margin:22px 0 12px}
 select{background:#142442;color:#91ccff;padding:8px;border-radius:10px;font-size:14px}
@@ -37,17 +41,52 @@ summary:after{content:'＋';float:right;color:#abc7f1}details[open] summary:afte
 small{display:block;color:#a8bbd8;font-size:13px;margin:9px 0 14px}
 #go{min-height:55px;background:linear-gradient(110deg,#3165ed,#209af1);font-size:17px;box-shadow:inset 0 1px #ffffff4a,0 6px 20px #0943bf38}
 #go svg{margin-right:9px}
-dialog{background:#0d1a30;border:1px solid #365174;border-radius:24px;color:white;width:94%;max-width:460px;padding:20px}
+dialog{background:#0d1a30;border:1px solid #365174;border-radius:24px;color:white;width:94%;max-width:460px;padding:0 18px 16px;max-height:92vh;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#01050acf}
 #msg:not(:empty),article{padding:15px;margin:12px 0;background:#11203a;border-radius:16px}
 #msg{scroll-margin-top:15px}
 @media(max-width:355px){.row{gap:6px;margin:0 9px}.row label{font-size:13px;gap:6px}input[type=number]{width:54px}}
 #start, #confirm{background:#236cdf;margin-top:10px}
 #api{background:none;color:#82d8ff;min-height:32px;font-size:13px}
-#kind{background:#162b4c;border-radius:8px;padding:8px;font-size:13px}
+#kind{flex:none;width:auto;min-width:8.2em;min-height:44px;background:#162b4c;border-radius:11px;padding:8px;font-size:14px}
+@media(max-width:355px){
+ .title h2{font-size:17px}
+ .title select{font-size:13px}
+ #player{gap:6px;padding:5px 7px}
+ #kind{font-size:13px}
+ #guild{font-size:14px}
+}
+@media(max-width:310px){
+ #player{flex-direction:column;gap:0}
+ #kind,#guild{width:100%;flex:auto}
+ #gear{top:4px}
+}
 dialog button{margin:4px 0}
 dialog label{display:flex;align-items:center;justify-content:space-between;margin:9px 0;gap:8px}
 dialog input[type=number]{width:90px}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#bed7ff}
 #run{position:sticky;bottom:8px;background:#102442;border-radius:16px;padding:12px}
 #run div{display:flex;gap:8px;margin-top:8px}
+
+.settingsBar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;background:#0d1a30;border-bottom:1px solid #273655;padding:6px 0;margin-bottom:16px}
+#options #closeOptions{width:44px;height:44px;min-height:44px;padding:0;margin:0;border-radius:50%;color:#bee2ff}
+@media(prefers-reduced-motion:no-preference){
+ #player,.row,input,select{transition:background-color .18s,border-color .18s,box-shadow .18s}
+ .row:active{background:#163258}
+ .row label:active svg{transform:scale(1.16)}
+ .row label svg{transition:transform .17s}
+ input[type=checkbox]:checked{box-shadow:0 0 12px #3188ff44}
+ dialog[open]{animation:openSettings .22s ease-out}
+ dialog[open]::backdrop{animation:fadeIn .2s ease-out}
+ details[open]>:not(summary),#msg:not(:empty),#run:not([hidden]){animation:reveal .2s ease-out}
+ summary:after{transition:transform .2s}
+ details[open] summary:after{transform:rotate(180deg)}
+}
+@media(prefers-reduced-motion:reduce){input[type=checkbox]:before{transition:none}}
+@keyframes openSettings{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes reveal{from{opacity:0;transform:translateY(-5px)}}
+
+#roleOptions{background:#101f39;padding:0 12px}
+#roleOptions label{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-top:1px solid #253754}
+#roleOptions span{color:#92cfff;font-size:13px}

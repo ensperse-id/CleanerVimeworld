@@ -32,7 +32,7 @@ class ReviewQueue {
   if(this.phase!=='Проверка'||serial!==this.serial)return
   this.invalidate()
   const row=this.rows[this.index]
-  const valid=fresh&&fresh.id===row.id&&fresh.name===row.name&&fresh.hits.length
+  const valid=fresh&&fresh.id===row.id&&fresh.name===row.name&&fresh.role===row.role&&fresh.hits.length
   if(!valid)this.errors++
   // Exercise both server paths locally. Never connect these simulated signals
   // to Android input, a clipboard or the game window.

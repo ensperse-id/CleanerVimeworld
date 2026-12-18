@@ -15,3 +15,18 @@ p.guild.id=4;check(0);p.guild.id=3
 delete p.online;check(0);p.online={value:false}
 delete m.guildCoins;check(0)
 console.log('filters OK')
+m.guildCoins=9
+for(const [role,key] of [['ELDER','protectElder'],['DEPUTY','protectDeputy']]){
+ m.status=role
+ check(0)
+ r[key]=false;check(1)
+ assert.equal(select(g,r,15*86400)[0].role,role)
+ p.online.value=true;check(0);p.online.value=false
+ r.keep=['test'];check(0);r.keep=[]
+ r[key]=true;check(0)
+}
+r.protectDeputy=r.protectElder=false
+for(const role of ['LEADER','OFFICER','UNKNOWN',undefined,null]){
+ m.status=role;check(0)
+}
+console.log('guild roles OK')

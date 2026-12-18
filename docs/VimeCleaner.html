@@ -13,13 +13,17 @@ button{background:#1a3054;font-weight:600;border-radius:15px;min-height:46px;pad
 button:active{filter:brightness(1.28)}
 button:disabled{opacity:.6}
 svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;vertical-align:middle}
-#gear{position:absolute;right:14px;top:12px;border-radius:50%;width:44px;min-height:44px;background:#08193499;border:1px solid #ffffff26}
+#gear{position:absolute;right:4.5%;top:clamp(6px,calc(14vw - 37px),20px);border-radius:50%;width:44px;min-height:44px;background:#081934d9;border:1px solid #ffffff26}
 main{margin:-12% 4.5% 0;position:relative}
 #player,section,details,article{background:#0e192e;border:1px solid #273655;border-radius:19px;overflow:hidden}
-#player{display:flex;align-items:center;gap:12px;background:#101d36f7;padding:0 15px;color:#84caff;border-color:#416093}
+#brand{position:absolute;top:7%;left:50%;transform:translateX(-50%);width:13%;height:auto;stroke:none}
+#player{display:flex;align-items:center;gap:10px;background:#101d36f7;padding:6px 10px;color:#84caff;border-color:#416093}
+#player:focus-within{border-color:#77caff;box-shadow:0 0 0 3px #389aff33}
+#player :focus{outline:none}
+#kind:focus-visible{box-shadow:inset 0 0 0 2px #77caff}
 input{background:#1c2b45;padding:11px;border-radius:11px;font-size:16px;min-height:43px}
 input::placeholder{color:#a6bbd9}
-#guild{width:100%;height:56px;padding:0;background:transparent;color:white}
+#guild{flex:1 1 0;width:0;height:46px;padding:0 3px;font-size:15px;background:transparent;color:white}
 h2{font-size:20px;letter-spacing:-.4px;margin:0}
 .title{display:flex;justify-content:space-between;align-items:center;margin:22px 0 12px}
 select{background:#142442;color:#91ccff;padding:8px;border-radius:10px;font-size:14px}
@@ -41,29 +45,71 @@ summary:after{content:'＋';float:right;color:#abc7f1}details[open] summary:afte
 small{display:block;color:#a8bbd8;font-size:13px;margin:9px 0 14px}
 #go{min-height:55px;background:linear-gradient(110deg,#3165ed,#209af1);font-size:17px;box-shadow:inset 0 1px #ffffff4a,0 6px 20px #0943bf38}
 #go svg{margin-right:9px}
-dialog{background:#0d1a30;border:1px solid #365174;border-radius:24px;color:white;width:94%;max-width:460px;padding:20px}
+dialog{background:#0d1a30;border:1px solid #365174;border-radius:24px;color:white;width:94%;max-width:460px;padding:0 18px 16px;max-height:92vh;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#01050acf}
 #msg:not(:empty),article{padding:15px;margin:12px 0;background:#11203a;border-radius:16px}
 #msg{scroll-margin-top:15px}
 @media(max-width:355px){.row{gap:6px;margin:0 9px}.row label{font-size:13px;gap:6px}input[type=number]{width:54px}}
 #start, #confirm{background:#236cdf;margin-top:10px}
 #api{background:none;color:#82d8ff;min-height:32px;font-size:13px}
-#kind{background:#162b4c;border-radius:8px;padding:8px;font-size:13px}
+#kind{flex:none;width:auto;min-width:8.2em;min-height:44px;background:#162b4c;border-radius:11px;padding:8px;font-size:14px}
+@media(max-width:355px){
+ .title h2{font-size:17px}
+ .title select{font-size:13px}
+ #player{gap:6px;padding:5px 7px}
+ #kind{font-size:13px}
+ #guild{font-size:14px}
+}
+@media(max-width:310px){
+ #player{flex-direction:column;gap:0}
+ #kind,#guild{width:100%;flex:auto}
+ #gear{top:4px}
+}
 dialog button{margin:4px 0}
 dialog label{display:flex;align-items:center;justify-content:space-between;margin:9px 0;gap:8px}
 dialog input[type=number]{width:90px}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#bed7ff}
 #run{position:sticky;bottom:8px;background:#102442;border-radius:16px;padding:12px}
 #run div{display:flex;gap:8px;margin-top:8px}
+
+.settingsBar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;background:#0d1a30;border-bottom:1px solid #273655;padding:6px 0;margin-bottom:16px}
+#options #closeOptions{width:44px;height:44px;min-height:44px;padding:0;margin:0;border-radius:50%;color:#bee2ff}
+@media(prefers-reduced-motion:no-preference){
+ #player,.row,input,select{transition:background-color .18s,border-color .18s,box-shadow .18s}
+ .row:active{background:#163258}
+ .row label:active svg{transform:scale(1.16)}
+ .row label svg{transition:transform .17s}
+ input[type=checkbox]:checked{box-shadow:0 0 12px #3188ff44}
+ dialog[open]{animation:openSettings .22s ease-out}
+ dialog[open]::backdrop{animation:fadeIn .2s ease-out}
+ details[open]>:not(summary),#msg:not(:empty),#run:not([hidden]){animation:reveal .2s ease-out}
+ summary:after{transition:transform .2s}
+ details[open] summary:after{transform:rotate(180deg)}
+}
+@media(prefers-reduced-motion:reduce){input[type=checkbox]:before{transition:none}}
+@keyframes openSettings{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes reveal{from{opacity:0;transform:translateY(-5px)}}
+
+#roleOptions{background:#101f39;padding:0 12px}
+#roleOptions label{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-top:1px solid #253754}
+#roleOptions span{color:#92cfff;font-size:13px}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
+<svg id=brand aria-hidden=true viewBox="0 0 32 32">
+<path fill="#102957" d="M3,0H29V3H32V29H29V32H3V29H0V3H3Z"/>
+<path fill="#51C4FF" d="M9,5H23V7H25V9H27V25H25V27H7V25H5V9H7V7H9Z"/>
+<path fill="#CBFAFF" d="M9,5H23V7H9ZM7,7H9V9H7ZM5,9H7V11H5ZM5,11H25V13H5Z"/>
+<path fill="#348AFF" d="M7,13H25V25H7ZM25,9H27V23H25Z"/>
+<path fill="#FFFFFF" d="M10,15H13V19H15V21H17V19H19V15H22V19H20V21H18V23H14V21H12V19H10Z"/>
+</svg>
 <button id=gear aria-label="Настройки" onclick="optionsOpen()"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx=9 cy=7 r=2.5 /><circle cx=15 cy=17 r=2.5 /></svg></button>
 </header>
 <main><form id=form>
 <div id=player>
 <select id=kind aria-label="Искать по"><option value=name>Название</option><option value=tag>Тег</option><option value=id>ID</option></select>
-<input id=guild required placeholder="Гильдия" aria-label="Гильдия" maxlength=64 autocomplete=off></div>
+<input id=guild required placeholder="Название гильдии" aria-label="Название гильдии" maxlength=64 autocomplete=off autocapitalize=none spellcheck=false enterkeyhint=search></div>
 <button type=button id=api onclick="optionsOpen()">API</button>
 <div class=title><h2>Условия чистки</h2>
 <select id=mode aria-label="Сочетание условий"><option value="Все включённые условия">Все сразу</option><option value="Хотя бы одно">Любое</option><option value="Минимум из включённых">Минимум N</option></select></div>
@@ -71,7 +117,15 @@ dialog input[type=number]{width:90px}
 <section id=filters></section>
 <details><summary><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Исключения</summary>
 <input id=keep aria-label="Исключения" placeholder="Ники через запятую">
-<small>Пропускаем игроков онлайн, участников с особыми ролями или неполными данными.</small></details>
+<details id=roleOptions>
+<summary>Не исключать по роли</summary>
+<label>Лидер <span>Всегда</span></label>
+<label>Заместитель<input id=protectDeputy type=checkbox role=switch checked></label>
+<label>Офицер <span>Всегда</span></label>
+<label>Старейшина<input id=protectElder type=checkbox role=switch checked></label>
+<small>Если выключить защиту роли, её участников проверим по общим условиям.</small>
+</details>
+<small>Игроков онлайн, участников с неизвестной ролью или неполными данными пропускаем всегда.</small></details>
 <button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
 <small style="text-align:center">Демо · Вымышленные игроки</small>
 <button id=start>Начать чистку</button></form>
@@ -79,7 +133,9 @@ dialog input[type=number]{width:90px}
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
-<dialog id=options>
+<dialog id=options aria-labelledby=settingsTitle>
+<div class=settingsBar><h2 id=settingsTitle>Настройки</h2>
+<button type=button id=closeOptions aria-label="Закрыть настройки" onclick="el('options').close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
 <h2>API VimeWorld</h2><small id=connection></small>
 <button onclick="Native.token()">Ввести или заменить токен DEV</button>
 <button onclick="automatic()">Получить автоматически</button>
@@ -118,10 +174,10 @@ dialog input[type=number]{width:90px}
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)
-   ;['Player','SnowPeak','RiverFox','Storm','Crystal'].forEach((username,i)=>{
-    const p={id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0][i]*86400,level:i*4+2,playedSeconds:i*14000}
+   ;['Player','SnowPeak','RiverFox','Storm','Crystal','NorthWind','Ember'].forEach((username,i)=>{
+    const p={id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0,28,21][i]*86400,level:i*4+2,playedSeconds:i*14000}
     g.live[p.id]=p
-    g.members.push({user:p,status:i?'MEMBER':'LEADER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
+    g.members.push({user:p,status:({0:'LEADER',5:'ELDER',6:'DEPUTY'})[i]||'MEMBER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
    })
    window.sample=g
    done(JSON.stringify(g))
@@ -160,9 +216,6 @@ function landscape(){
   for(let j=0;j<3;j++)rect(x+3,y+4+7*j,1,3,'#ffbf91')
   rect(x+3,y-12,1,12,'#15224a');rect(x+4,y-12,7,4,'#ff549c');rect(x+10,y-11,3,4,'#da447e')
  }
- const cube=['...aaaaaaa...','..abbbbbbbc..','.abdddddddce.','abdddddddceef','aaaaaaaaaaeff','aggggggggheff','agiiiiiiiheff','agijjjjjiheff','agijjjjjiheff','agiiiiiiihef.','agggggggghf..','ahhhhhhhhh...']
- const colors={a:'#cbfaff',b:'#91e9ff',c:'#64ceff',d:'#51c4ff',e:'#348aff',f:'#1941b2',g:'#467aff',h:'#3053db',i:'#43caff',j:'#94ffff'}
- cube.forEach((row,y)=>[...row].forEach((v,x)=>{if(colors[v])rect(95+2*x,8+2*y,2,2,colors[v])}))
  const glyphs={V:'111111111111111011101000100',I:'1111100100001000010011111',M:'1000111011101011000110001',E:'1111110000111101000011111',C:'1111110000100001000011111',L:'1000010000100001000011111',A:'0111010001111111000110001',N:'1000111001101011001110001',R:'1111010001111101010010011'}
  glyphs.V='1000110001100010101000100'
  glyphs.U='1000110001100011000101110';glyphs.T='1111100100001000010000100';glyphs.S='0111110000011100000111110'
@@ -211,7 +264,7 @@ class ReviewQueue {
   if(this.phase!=='Проверка'||serial!==this.serial)return
   this.invalidate()
   const row=this.rows[this.index]
-  const valid=fresh&&fresh.id===row.id&&fresh.name===row.name&&fresh.hits.length
+  const valid=fresh&&fresh.id===row.id&&fresh.name===row.name&&fresh.role===row.role&&fresh.hits.length
   if(!valid)this.errors++
   // Exercise both server paths locally. Never connect these simulated signals
   // to Android input, a clipboard or the game window.
@@ -296,7 +349,10 @@ if(typeof module!=='undefined')module.exports.KickTransaction=KickTransaction
  for(const m of g.members){
   const u=m.user,p=g.live[u?.id]
   if(!Number.isSafeInteger(u?.id)||u.id<=0||typeof u.username!=="string")continue
-  if(m.status!=='MEMBER'||u.id===g.self||p?.online?.value!==false||
+  const allowed=m.status==='MEMBER'||
+   (m.status==='ELDER'&&r.protectElder===false)||
+   (m.status==='DEPUTY'&&r.protectDeputy===false)
+  if(!allowed||u.id===g.self||p?.online?.value!==false||
      p.id!==u.id||p.username!==u.username||p.guild?.id!==g.id||
      !/^[a-zA-Zа-яА-ЯёЁ0-9_]{1,32}$/.test(u.username)||
      r.keep.includes(u.username.toLowerCase()))continue
@@ -308,7 +364,7 @@ if(typeof module!=='undefined')module.exports.KickTransaction=KickTransaction
   for(const [i,n,label] of r.filters){
    if(i===0||i===4?values[i]>=n:values[i]<n)hits.push(label+' '+n+' (факт '+values[i]+')')
   }
-  if(hits.length>=r.min)rows.push({id:u.id,name:u.username,hits})
+  if(hits.length>=r.min)rows.push({id:u.id,name:u.username,role:m.status,hits})
  }
  return rows
 }
@@ -335,10 +391,31 @@ fields.forEach((s,i)=>{
 const controls=[...document.querySelectorAll('input,select')]
 const prefs=JSON.parse(Native.settings())
 controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
+function guildField(){
+ const field=el('guild'),kind=el('kind').value
+ field.placeholder={name:'Название гильдии',tag:'Тег гильдии',id:'ID гильдии'}[kind]
+ field.setAttribute('aria-label',field.placeholder)
+ field.inputMode=kind==='id'?'numeric':'text'
+ if(kind==='id')field.pattern='[1-9][0-9]*'
+ else field.removeAttribute('pattern')
+}
+guildField()
+el('kind').addEventListener('change',guildField)
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+document.addEventListener('pointerdown',event=>{
+ const target=event.target.closest('button:not(:disabled),summary,select,.row label')
+ if(!target||reducedMotion.matches||!target.animate)return
+ target.animate([
+  {transform:'scale(1)'},
+  {transform:'scale(.965)',filter:'brightness(1.3)',offset:.3},
+  {transform:'scale(1)'}
+ ],{duration:260,easing:'ease-out'})
+})
 let rules,stamp,clean,queue,copyRequest,generation=0
 function optionsOpen(){
  el('log').textContent=Native.history()
  el('options').showModal()
+ el('options').scrollTop=0
 }
 function status(){
  el('connection').textContent=el('api').textContent='API · '+Native.status()
@@ -374,7 +451,7 @@ el('form').onsubmit=e=>{
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
  const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
  if(!filters.length||min>filters.length||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
- rules={filters,min,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
+ rules={filters,min,protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
  lock(true);el('msg').textContent='Проверяем состав и онлайн…'
  el('msg').scrollIntoView({block:'start'});Native.load(el('kind').value,el('guild').value.trim())
@@ -388,7 +465,7 @@ function done(s){
  el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
  for(const row of rows){
  const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
- box.textContent=row.name;desc.textContent=row.hits.join(' • ')
+ box.textContent=row.name+({ELDER:' · Старейшина',DEPUTY:' · Заместитель'}[row.role]||'');desc.textContent=row.hits.join(' • ')
  btn.textContent='Скопировать /g kick '+row.name
  btn.onclick=()=>{
  if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
@@ -449,7 +526,7 @@ function checked(run,serial,data){
   if(Date.now()-time>15000||document.hidden)return
   try{
    const fresh=select(JSON.parse(data),rules,Date.now()/1000)
-   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name)return
+   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name||fresh[0].role!==row.role)return
    Native.copy(row.name,el('client').value.trim())
    btn.textContent='Пример · '+row.name
   }catch(e){btn.textContent='Ошибка API · обнови состав'}
