@@ -56,7 +56,7 @@ class ReviewQueue {
  }
  completed(ticket){
   if(this.finished||this.phase!=='Выполнение'||ticket!==this.serial)return
-  this.nextAllowedAt=performance.now()+3000
+  this.nextAllowedAt=performance.now()+5000
   this.sentCount++
   this.log.push(this.current.name+' · команды отправлены · '+this.current.hits.join(', '))
   this.advance()

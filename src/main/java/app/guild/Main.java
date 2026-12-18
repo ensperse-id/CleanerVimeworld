@@ -153,15 +153,6 @@ public class Main extends Activity {
   Prompt service=Prompt.active;
   if(service==null||panel==null||panel.isClosed())return;
   try{
-   if(service.recentlyInGame()&&moveTaskToBack(true)){
-    GamePanel task=panel;
-    view.postDelayed(()->{
-     if(panel!=task||task.isClosed()||Prompt.active!=service)return;
-     try{if(GamePanel.visible(service))return;}catch(RuntimeException ignored){}
-     toast("Выбери открытую игру VimeWorld в недавних приложениях");
-    },1800);
-    return;
-   }
    if(hasWindowFocus()&&service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)){
     toast("Выбери окно VimeWorld");return;
    }
