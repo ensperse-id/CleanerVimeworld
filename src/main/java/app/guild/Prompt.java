@@ -17,6 +17,25 @@ import java.util.function.IntConsumer;
 
 public class Prompt extends AccessibilityService {
  static volatile Prompt active;
+ static boolean enabled(android.content.Context context){
+  if(active!=null)return true;
+  android.content.ComponentName expected=new android.content.ComponentName(context,Prompt.class);
+  try{
+   String list=android.provider.Settings.Secure.getString(context.getContentResolver(),
+     android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+   if(list!=null)for(String id:list.split(":"))
+    if(expected.equals(android.content.ComponentName.unflattenFromString(id)))return true;
+  }catch(SecurityException ignored){}
+  try{
+   android.view.accessibility.AccessibilityManager manager=context.getSystemService(android.view.accessibility.AccessibilityManager.class);
+   for(android.accessibilityservice.AccessibilityServiceInfo info:manager.getEnabledAccessibilityServiceList(
+     android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)){
+    String id=info.getId();
+    if(id!=null&&expected.equals(android.content.ComponentName.unflattenFromString(id)))return true;
+   }
+  }catch(SecurityException ignored){}
+  return false;
+ }
  GamePanel panel;
  private long lastGame;
  boolean recentlyInGame(){
@@ -106,8 +125,20 @@ public class Prompt extends AccessibilityService {
   if(panel!=null)panel.dismiss();
   timer.removeCallbacks(refresh);hideIdle();
  }
- protected void onServiceConnected(){active=this;retries=4;schedule(0);}
- public void onDestroy(){active=null;onInterrupt();super.onDestroy();}
+ @Override protected void onServiceConnected(){
+  super.onServiceConnected();
+  active=this;retries=4;schedule(0);
+ }
+ private void disconnect(){
+  // Android may already have connected the replacement instance.
+  if(active==this)active=null;
+  onInterrupt();
+ }
+ @Override public boolean onUnbind(Intent intent){
+  disconnect();
+  return super.onUnbind(intent);
+ }
+ @Override public void onDestroy(){disconnect();super.onDestroy();}
  static void check(IntConsumer result){
   Prompt p=active;
   if(p==null||Build.VERSION.SDK_INT<30){result.accept(-1);return;}

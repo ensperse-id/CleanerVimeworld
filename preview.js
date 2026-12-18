@@ -6,7 +6,7 @@ function demo(){
  window.Native={
   recentNames:()=> '[]',schedule:(run,ticket,ms)=>setTimeout(()=>wakeQueue(run,ticket),ms),
   settings:()=>JSON.stringify({guild:'Демо'}),
-  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},kick:help,
+  chatEnabled:()=>false,chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.lastReport||'',report:(line,j)=>window.lastReport=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   scanSkins(batch,json){

@@ -166,3 +166,5 @@ footer{text-align:center;margin-top:12px}
 #setupHint{display:block;color:#a6dcff}
 
 #setupCoords{margin-top:12px;border-top:1px solid #273655}
+
+#accessState.connecting:disabled{background:#172d4b;color:#a6dcff}

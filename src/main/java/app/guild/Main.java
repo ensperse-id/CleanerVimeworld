@@ -135,13 +135,17 @@ public class Main extends Activity {
  boolean available(){
   try{getPackageManager().getApplicationInfo(GAME,0);}
   catch(Exception e){toast("Откройте VimeWorld и зайдите на сервер MiniGames");return false;}
-  if(Prompt.active==null){toast("Включи службу «Гильдия · проверка запроса»");return false;}
+  if(Prompt.active==null){
+   toast(Prompt.enabled(this)?"Служба включена. Ждём подключения Android":"Включи службу «Гильдия · проверка запроса»");
+   return false;
+  }
   return true;
  }
  void installPanel(boolean dev,float x,float y,int delay,int timeout){
   closePanel();GuildKeys.clear();
-  if(Prompt.active==null||!overlayAllowed()){js("queue?.stop()");return;}
-  panel=new GamePanel(this,Prompt.active,dev,x,y,delay,timeout);
+  Prompt service=Prompt.active;
+  if(service==null||!overlayAllowed()){js("queue?.stop()");return;}
+  panel=new GamePanel(this,service,dev,x,y,delay,timeout);
   panel.waitForGame();
   if(dev)returnToGame();
  }
@@ -274,6 +278,7 @@ public class Main extends Activity {
    return !overlayAllowed();
   }
   @JavascriptInterface public void overlayPermission(){runOnUiThread(Main.this::askOverlay);}
+  @JavascriptInterface public boolean chatEnabled(){return Prompt.enabled(Main.this);}
   @JavascriptInterface public boolean chatConnected(){return Prompt.active!=null;}
   @JavascriptInterface public boolean panelAllowed(){return overlayAllowed();}
   @JavascriptInterface public boolean restrictedSettings(){return Build.VERSION.SDK_INT>=33;}

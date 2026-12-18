@@ -349,7 +349,7 @@ final class GamePanel {
   if(closed)return;
   try{
    if(SystemClock.elapsedRealtime()>=inputDeadline){
-    abort(host.keyboardState()==2?"Игра не передала поле ввода. Проверь чат":"Нет доступа к полю. Настроить разрешения → Клавиатура для игры");return;
+    abort(host.keyboardState()==2?"Игра не передала поле ввода. Проверь чат":"Нет доступа к полю. Настройки → Запасная клавиатура");return;
    }
    if(dev)enterDev();else enterCommand();
   }catch(RuntimeException e){abort("Android прервал ввод. Проверь чат");}
