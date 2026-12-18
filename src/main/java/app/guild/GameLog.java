@@ -62,7 +62,7 @@ final class GameLog implements Closeable {
     }
     if(ChatReply.sessionChange(s))throw new IOException("session");
     // A prompt outside our own pending command always cancels the run.
-    if(reply==null&&ChatReply.sensitive(s))return ChatReply.Result.BLOCK;
+    if(reply==null&&(ChatReply.prompt(s)||s.startsWith("[CHAT] ")&&ChatReply.refusal(s)))return ChatReply.Result.BLOCK;
     if(reply!=null){
      ChatReply.Result next=reply.read(line);
      if(next!=ChatReply.Result.WAIT){

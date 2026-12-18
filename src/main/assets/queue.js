@@ -3,14 +3,14 @@ class ReviewQueue {
   this.rows=rows.slice(0,settings.max)
   this.settings=settings
   this.io=io
-  this.index=this.errors=this.serial=this.success=0
+  this.index=this.errors=this.serial=this.success=this.unverified=0
   this.phase='Готово'
   this.log=[]
   this.finished=false
  }
  invalidate(){this.serial++;clearTimeout(this.timer)}
  show(){
-  this.io.show(this.phase,this.rows[this.index]?.name||'',this.index,this.rows.length,this.errors,this.log,this.success)
+  this.io.show(this.phase,this.rows[this.index]?.name||'',this.index,this.rows.length,this.errors,this.log,this.success,this.unverified)
  }
  start(){
   if(this.finished||!['Готово','Пауза'].includes(this.phase))return
@@ -45,10 +45,12 @@ class ReviewQueue {
   this.timer=setTimeout(()=>this.stop('Нет ответа. Проверь чат'),this.settings.timeout*3+10000)
   this.io.kick(fresh,ticket)
  }
- completed(ticket){
+ completed(ticket,verified){
   if(this.finished||this.phase!=='Выполнение'||ticket!==this.serial)return
-  this.success++
-  this.log.push(this.current.name+' · исключён · '+this.current.hits.join(', '))
+  if(verified===true)this.success++
+  else this.unverified++
+  const result=verified===true?'исключён':'команды отправлены, результат не подтверждён'
+  this.log.push(this.current.name+' · '+result+' · '+this.current.hits.join(', '))
   this.advance()
  }
  advance(){

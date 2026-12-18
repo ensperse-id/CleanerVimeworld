@@ -298,7 +298,7 @@ final class GamePanel {
    },225);
    return;
   }
-  update(target+" · ждём ответ");
+  update(target+" · команды отправлены");
   timer.postDelayed(this::readReply,200);
  }
  private void readReply(){
@@ -307,9 +307,10 @@ final class GamePanel {
    if(!ready()||SystemClock.elapsedRealtime()>=deadline){abort("Результат неизвестен. Проверь чат");return;}
    ChatReply.Result result=log.read(response);
    if(result==ChatReply.Result.BLOCK){abort(response.reason());return;}
-   if(!response.succeeded()||!log.complete()){timer.postDelayed(this::readReply,230);return;}
+   if(!log.complete()){timer.postDelayed(this::readReply,230);return;}
+   boolean verified=response.succeeded();
    awaiting=false;target=null;response=null;
-   host.js("completed("+run+","+serial+")");
+   host.js("completed("+run+","+serial+","+verified+")");
   }catch(Exception e){abort("Сессия изменилась или журнал недоступен");}
  }
  void abort(String reason){

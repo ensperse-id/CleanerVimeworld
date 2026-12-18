@@ -70,6 +70,26 @@ public class GameLogTest {
   append(ChatReply.REQUEST+"\n");
   assertEquals(BLOCK,log.read(reply));
  }
+ @Test public void unknownAndLateReceiptsDoNotBlockNextPlayer()throws Exception{
+  ChatReply pair=ChatReply.pair("Owner","TestUser");
+  pair.sent();pair.sent();
+  message("Гильдия > TestUser исключён из гильдии игроком Owner.");
+  assertEquals(WAIT,log.read(pair));
+  assertFalse(pair.succeeded());
+  message("Вы исключили TestUser из гильдии!");
+  assertEquals(WAIT,log.read(null));
+  ChatReply next=ChatReply.pair("Owner","Second");
+  next.sent();next.sent();
+  message("Вы исключили Second из гильдии!");
+  assertEquals(SUCCESS,log.read(next));
+  assertTrue(next.succeeded());
+ }
+ @Test public void refusalStillStopsPair()throws Exception{
+  ChatReply pair=ChatReply.pair("Owner","TestUser");
+  pair.sent();pair.sent();
+  message("У вас недостаточно прав");
+  assertEquals(BLOCK,log.read(pair));
+ }
  @Test public void unrelatedPrompt()throws Exception{
   message(ChatReply.REQUEST);assertEquals(BLOCK,log.read(null));
  }

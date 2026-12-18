@@ -555,9 +555,9 @@ function begin(id,guildName,rows){
  queue=new ReviewQueue(rows,{guild:id,max:rows.length,delay:+el('delay').value,timeout:+el('timeout').value*1000},{
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},
-  show(phase,name,i,n,errors,log,success){
+  show(phase,name,i,n,errors,log,success,unverified){
    const line=phase==='Готово'?guildName+' #'+id+' · к исключению '+n:
-    phase+' · '+name+' '+i+'/'+n+' · исключено '+success+' · ошибок/пропусков '+errors
+    phase+' · '+name+' '+i+'/'+n+' · исключено '+success+(unverified?' · без подтверждения '+unverified:'')+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
    el('pause').disabled=!['Проверка','Интервал','Пауза'].includes(phase)
@@ -578,8 +578,8 @@ function begin(id,guildName,rows){
  })
  queue.show()
 }
-function completed(run,serial){
- if(queue&&generation===run)queue.completed(serial)
+function completed(run,serial,verified){
+ if(queue&&generation===run)queue.completed(serial,verified)
 }
 function checked(run,serial,data){
  if(!queue||generation!==run)return

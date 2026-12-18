@@ -21,9 +21,17 @@ final class ChatReply {
   "Для подтверждения действия напишите /g(?:uild)? confirm[.!]?");
  private static final Pattern JOINED=Pattern.compile(
   "("+PROMPT.pattern()+")(?: | ?\\\\(?:r\\\\)?n ?)"+Pattern.quote(WARNING));
- static boolean sensitive(String message){
+ static boolean prompt(String message){
   return message.contains("/guild confirm")||message.contains("/g confirm")||
-    message.contains(WARNING)||message.contains("из гильдии");
+    message.contains(WARNING);
+ }
+ static boolean sensitive(String message){
+  return prompt(message)||message.contains("из гильдии");
+ }
+ static boolean refusal(String text){
+  String msg=text.toLowerCase(java.util.Locale.ROOT);
+  return msg.contains("нет прав")||msg.contains("недостаточно прав")||
+   msg.contains("не состоит в гильдии")||msg.contains("не найден")||msg.contains("не можете исключить");
  }
  static String account(String record){
   Matcher m=USER.matcher(record);
@@ -73,8 +81,15 @@ final class ChatReply {
    else return Result.WAIT;
   }
   String msg=s.substring(7).replaceFirst("^(?:Гильдия > |\\[Гильдия\\] |VimeWorld > )","").trim();
-  if(paired&&(msg.contains("/guild confirm")||msg.contains("/g confirm")||msg.contains(WARNING)))
+  if(paired&&prompt(msg))return Result.WAIT;
+  if(paired&&sentCount==2){
+   if(refusal(msg))return block("Возможен отказ сервера");
+   // The pair is complete. A matching receipt is useful only for the report.
+   if(!succeeded&&success.matcher(msg).matches()){
+    succeeded=true;return Result.SUCCESS;
+   }
    return Result.WAIT;
+  }
   if(finished)return sensitive(msg)||success.matcher(msg).matches()?Result.BLOCK:Result.WAIT;
   boolean joined=JOINED.matcher(msg).matches();
   if(joined||PROMPT.matcher(msg).matches()){
@@ -94,8 +109,7 @@ final class ChatReply {
   if(msg.contains("/guild confirm")||msg.contains("/g confirm")||msg.contains(WARNING))
    return block("Не распознан формат запроса подтверждения");
   if(msg.contains("из гильдии"))return block("Не удалось сверить исключение с ником");
-  if(msg.contains("нет прав")||msg.contains("недостаточно прав")||
-    msg.contains("не состоит в гильдии")||msg.contains("не найден")||msg.contains("не можете исключить"))
+  if(refusal(msg))
    return block("Возможен отказ сервера");
   return Result.WAIT;
  }
