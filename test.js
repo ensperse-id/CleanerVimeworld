@@ -1,5 +1,5 @@
 const select=require('./src/main/assets/rules'),assert=require('assert')
-const p={username:'Test',id:2,online:{value:false},lastSeen:86400,guild:{id:3}}
+const p={rank:'PLAYER',ranks:['PLAYER'],prime:false,username:'Test',id:2,online:{value:false},lastSeen:86400,guild:{id:3}}
 const m={status:'MEMBER',user:p,guildCoins:10,joined:86400}
 const g={id:3,self:1,members:[{user:{id:1}},m],live:{2:p}}
 const r={filters:[[0,14],[2,10]],min:2,keep:[]}
@@ -16,7 +16,7 @@ delete p.online;check(0);p.online={value:false}
 delete m.guildCoins;check(0)
 console.log('filters OK')
 m.guildCoins=9
-for(const [role,key] of [['ELDER','protectElder'],['DEPUTY','protectDeputy']]){
+for(const [role,key] of [['OFFICER','protectOfficer'],['ELDER','protectElder'],['DEPUTY','protectDeputy']]){
  m.status=role
  check(0)
  r[key]=false;check(1)
@@ -30,3 +30,23 @@ for(const role of ['LEADER','OFFICER','UNKNOWN',undefined,null]){
  m.status=role;check(0)
 }
 console.log('guild roles OK')
+m.status='MEMBER'
+for(const rank of ['PLAYER','VIP','PREMIUM','HOLY','IMMORTAL','DIVINE','THANE','ELITE','ETERNAL','CELESTIAL','ABSOLUTE','IMPERIAL','ULTIMATE']){
+ p.rank=rank;p.ranks=[rank]
+ r.protectedRanks=[];check(1)
+ r.protectedRanks=[rank];check(0)
+}
+p.rank='VIME';p.ranks=['VIME','ULTIMATE'];check(0)
+p.prime=true;r.protectedRanks=['PRIME'];check(0)
+r.protectedRanks=['VIP'];check(1)
+p.rank='PLAYER';p.ranks=['PLAYER'];r.protectedRanks=['PLAYER'];check(1)
+p.prime=false;check(0)
+r.protectedRanks=[]
+m.user={...p,rank:'HOLY',ranks:['HOLY']};check(0)
+m.user=p
+p.rank='UNKNOWN';p.ranks=['UNKNOWN'];check(0)
+p.rank='VIP';p.ranks=['VIP','UNKNOWN'];check(0)
+delete p.ranks;check(0)
+p.ranks=['VIP'];delete p.prime;check(0)
+r.protectOfficer=false;m.status='LEADER';p.prime=false;check(0)
+console.log('donation exclusions OK')

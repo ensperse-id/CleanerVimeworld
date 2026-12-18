@@ -89,6 +89,32 @@ dialog input[type=number]{width:90px}
 @keyframes fadeIn{from{opacity:0}}
 @keyframes reveal{from{opacity:0;transform:translateY(-5px)}}
 
-#roleOptions{background:#101f39;padding:0 12px}
+#roleOptions,#donationOptions{background:#101f39;padding:0 12px}
 #roleOptions label{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-top:1px solid #253754}
 #roleOptions span{color:#92cfff;font-size:13px}
+
+#donationGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rankTile{position:relative;cursor:pointer}
+.rankTile input[type=checkbox]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.rankTile>span{display:block;border:1px solid #33496b;border-radius:13px;background:#172b49;padding:9px 10px;font-size:14px;overflow-wrap:anywhere}
+.rankTile b{display:block;margin-bottom:3px}
+.rankTile span span{font-size:12px;color:#b1c6e1}
+.rankTile .safe,.rankTile input:checked+span .eligible{display:none}
+.rankTile input:checked+span .safe{display:inline;color:#84efd3}
+.rankTile input:checked+span{border-color:#45bba5;background:#0e363f}
+.rankTile input:focus-visible+span{outline:2px solid #7acaff}
+.donationBadge{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:8px;color:#94d4ff;background:#1a365a;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ .rankTile>span{transition:transform .15s,background-color .2s,border-color .2s}
+ .rankTile:active>span{transform:scale(.94)}
+}
+
+.players{scroll-margin-top:10px}
+.players summary{font-weight:600;color:#94d4ff}
+.players input{width:100%}
+.pageBar,.pageEnd{display:flex;align-items:center;gap:8px;margin:10px 0}
+.pageBar span{flex:1;text-align:center;color:#bed3ee;font-size:14px}
+.pageBar button:not(#gear){width:48px;font-size:18px}
+.pageEnd button{flex:1}
+.cards article{overflow-wrap:anywhere}
+#list pre{overflow-wrap:anywhere}

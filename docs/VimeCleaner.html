@@ -93,9 +93,35 @@ dialog input[type=number]{width:90px}
 @keyframes fadeIn{from{opacity:0}}
 @keyframes reveal{from{opacity:0;transform:translateY(-5px)}}
 
-#roleOptions{background:#101f39;padding:0 12px}
+#roleOptions,#donationOptions{background:#101f39;padding:0 12px}
 #roleOptions label{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-top:1px solid #253754}
 #roleOptions span{color:#92cfff;font-size:13px}
+
+#donationGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rankTile{position:relative;cursor:pointer}
+.rankTile input[type=checkbox]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.rankTile>span{display:block;border:1px solid #33496b;border-radius:13px;background:#172b49;padding:9px 10px;font-size:14px;overflow-wrap:anywhere}
+.rankTile b{display:block;margin-bottom:3px}
+.rankTile span span{font-size:12px;color:#b1c6e1}
+.rankTile .safe,.rankTile input:checked+span .eligible{display:none}
+.rankTile input:checked+span .safe{display:inline;color:#84efd3}
+.rankTile input:checked+span{border-color:#45bba5;background:#0e363f}
+.rankTile input:focus-visible+span{outline:2px solid #7acaff}
+.donationBadge{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:8px;color:#94d4ff;background:#1a365a;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ .rankTile>span{transition:transform .15s,background-color .2s,border-color .2s}
+ .rankTile:active>span{transform:scale(.94)}
+}
+
+.players{scroll-margin-top:10px}
+.players summary{font-weight:600;color:#94d4ff}
+.players input{width:100%}
+.pageBar,.pageEnd{display:flex;align-items:center;gap:8px;margin:10px 0}
+.pageBar span{flex:1;text-align:center;color:#bed3ee;font-size:14px}
+.pageBar button:not(#gear){width:48px;font-size:18px}
+.pageEnd button{flex:1}
+.cards article{overflow-wrap:anywhere}
+#list pre{overflow-wrap:anywhere}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -123,9 +149,15 @@ dialog input[type=number]{width:90px}
 <summary>Не исключать по роли</summary>
 <label>Лидер <span>Всегда</span></label>
 <label>Заместитель<input id=protectDeputy type=checkbox role=switch checked></label>
-<label>Офицер <span>Всегда</span></label>
+<label>Офицер<input id=protectOfficer type=checkbox role=switch checked></label>
 <label>Старейшина<input id=protectElder type=checkbox role=switch checked></label>
 <small>Если выключить защиту роли, её участников проверим по общим условиям.</small>
+</details>
+<details id=donationOptions>
+<summary>Не исключать по донату</summary>
+<small>Нажми на плашку, чтобы защитить игроков с этой привилегией. Остальных проверим по общим условиям.</small>
+<div id=donationGrid></div>
+<small>Prime учитывается отдельно. Достаточно одной защищённой привилегии, чтобы пропустить игрока.</small>
 </details>
 <small>Игроков онлайн, участников с неизвестной ролью или неполными данными пропускаем всегда.</small></details>
 <button id=go><svg viewBox="0 0 24 24"><circle cx=10 cy=10 r=7 /><path d="M15 15l6 6"/></svg>Проверить состав</button>
@@ -180,10 +212,11 @@ dialog input[type=number]{width:90px}
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)
-   ;['Player','SnowPeak','RiverFox','Storm','Crystal','NorthWind','Ember'].forEach((username,i)=>{
-    const p={id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0,28,21][i]*86400,level:i*4+2,playedSeconds:i*14000}
+   ;['Player','SnowPeak','RiverFox','Storm','Crystal','NorthWind','Ember','SkyBridge'].forEach((username,i)=>{
+    const rank=['PLAYER','VIP','PLAYER','PREMIUM','HOLY','ELITE','ETERNAL','DIVINE'][i]
+    const p={rank,ranks:[rank],prime:i===6,id:i+1,username,guild:{id:7},online:{value:i===4},lastSeen:now-[1,32,17,3,0,28,21,30][i]*86400,level:i*4+2,playedSeconds:i*14000}
     g.live[p.id]=p
-    g.members.push({user:p,status:({0:'LEADER',5:'ELDER',6:'DEPUTY'})[i]||'MEMBER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
+    g.members.push({user:p,status:({0:'LEADER',5:'ELDER',6:'DEPUTY',7:'OFFICER'})[i]||'MEMBER',joined:now-50*86400,guildCoins:310*i,guildExp:780*i})
    })
    window.sample=g
    done(JSON.stringify(g))
@@ -270,7 +303,8 @@ class ReviewQueue {
   if(this.phase!=='Проверка'||serial!==this.serial)return
   this.invalidate()
   const row=this.rows[this.index]
-  const valid=fresh&&fresh.id===row.id&&fresh.name===row.name&&fresh.role===row.role&&fresh.hits.length
+  const valid=fresh&&fresh.id===row.id&&fresh.name===row.name&&fresh.role===row.role&&
+    fresh.donation===row.donation&&fresh.hits.length
   if(!valid)this.errors++
   // Exercise both server paths locally. Never connect these simulated signals
   // to Android input, a clipboard or the game window.
@@ -349,19 +383,42 @@ class KickTransaction {
 }
 KickTransaction.prompt='Для подтверждения действия напишите /guild confirm\nОсторожно! Это действие нельзя отменить!'
 if(typeof module!=='undefined')module.exports.KickTransaction=KickTransaction
-</script><script>function select(g,r,now){
+</script><script>const donations={
+ PLAYER:'Без доната',VIP:'VIP',PREMIUM:'Premium',HOLY:'Holy',IMMORTAL:'Immortal',
+ DIVINE:'Divine',THANE:'Thane',ELITE:'Elite',ETERNAL:'Eternal',CELESTIAL:'Celestial',
+ ABSOLUTE:'Absolute',IMPERIAL:'Imperial',ULTIMATE:'Ultimate',PRIME:'Prime'
+}
+const serviceRanks=new Set(['VIME','YOUTUBE','ORGANIZER','DEV','BUILDER','SRBUILDER',
+ 'MAPLEAD','HELPER','MODER','WARDEN','CHIEF','ADMIN'])
+function donationKey(user){
+ if(!Array.isArray(user.ranks)||!user.ranks.includes(user.rank)||typeof user.prime!=='boolean')return null
+ const paid=new Set()
+ for(const rank of user.ranks){
+  if(typeof rank!=='string')return null
+  if(serviceRanks.has(rank)||rank==='PLAYER')continue
+  if(rank==='PRIME'||!Object.prototype.hasOwnProperty.call(donations,rank))return null
+  paid.add(rank)
+ }
+ if(user.prime)paid.add('PRIME')
+ if(!paid.size)return user.ranks.length===1&&user.rank==='PLAYER'?'PLAYER':null
+ return [...paid].sort().join('+')
+}
+function select(g,r,now){
  const rows=[]
  if(!r.filters.length||g.self!=null&&!g.members.some(m=>m.user.id===g.self))return rows
  for(const m of g.members){
   const u=m.user,p=g.live[u?.id]
   if(!Number.isSafeInteger(u?.id)||u.id<=0||typeof u.username!=="string")continue
   const allowed=m.status==='MEMBER'||
+   (m.status==='OFFICER'&&r.protectOfficer===false)||
    (m.status==='ELDER'&&r.protectElder===false)||
    (m.status==='DEPUTY'&&r.protectDeputy===false)
   if(!allowed||u.id===g.self||p?.online?.value!==false||
      p.id!==u.id||p.username!==u.username||p.guild?.id!==g.id||
      !/^[a-zA-Zа-яА-ЯёЁ0-9_]{1,32}$/.test(u.username)||
      r.keep.includes(u.username.toLowerCase()))continue
+  const donation=donationKey(p)
+  if(!donation||donation!==donationKey(u)||donation.split('+').some(key=>r.protectedRanks?.includes(key)))continue
   const days=t=>Number.isSafeInteger(t)&&t>0&&t<=now?Math.floor((now-t)/86400):NaN
   const values=[days(p.lastSeen),m.guildExp,m.guildCoins,p.level,days(m.joined),Number.isFinite(p.playedSeconds)?Math.floor(p.playedSeconds/3600):NaN]
   const hits=[]
@@ -370,7 +427,7 @@ if(typeof module!=='undefined')module.exports.KickTransaction=KickTransaction
   for(const [i,n,label] of r.filters){
    if(i===0||i===4?values[i]>=n:values[i]<n)hits.push(label+' '+n+' (факт '+values[i]+')')
   }
-  if(hits.length>=r.min)rows.push({id:u.id,name:u.username,role:m.status,hits})
+  if(hits.length>=r.min)rows.push({id:u.id,name:u.username,role:m.status,donation,hits})
  }
  return rows
 }
@@ -394,6 +451,13 @@ fields.forEach((s,i)=>{
  <input type=number required min=1 aria-label="Порог · ${s}" id=v${i} value=${[14,1000,500,10,7,10][i]}>
  <input type=checkbox role=switch id=c${i} ${i?'':'checked'}></div>`)
 })
+const donationKeys=Object.keys(donations)
+for(const key of donationKeys){
+ el('donationGrid').insertAdjacentHTML('beforeend',`
+  <label class=rankTile><input type=checkbox id="protect_${key}">
+   <span><b>${donations[key]}</b><span class=eligible>В отборе</span><span class=safe>✓ Защита</span></span>
+  </label>`)
+}
 const controls=[...document.querySelectorAll('input,select')]
 const prefs=JSON.parse(Native.settings())
 controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
@@ -457,10 +521,77 @@ el('form').onsubmit=e=>{
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
  const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
  if(!filters.length||min>filters.length||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
- rules={filters,min,protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
+ rules={filters,min,protectOfficer:el('protectOfficer').checked,
+  protectedRanks:donationKeys.filter(key=>el('protect_'+key).checked),
+  protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
  lock(true);el('msg').textContent='Проверяем состав и онлайн…'
  el('msg').scrollIntoView({block:'start'});Native.load(el('kind').value,el('guild').value.trim())
+}
+function playerCard(guildId,row,preview){
+ const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
+ box.textContent=row.name+({OFFICER:' · Офицер',ELDER:' · Старейшина',DEPUTY:' · Заместитель'}[row.role]||'')
+ const badge=document.createElement('span')
+ badge.className='donationBadge'
+ badge.textContent=row.donation.split('+').map(k=>donations[k]).join(' + ')
+ box.append(badge)
+ desc.textContent=row.hits.join(' • ')
+ btn.textContent='Скопировать /g kick '+row.name
+ btn.onclick=()=>{
+ if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
+ if(copyRequest)return
+ copyRequest={row,btn,run:++generation,time:Date.now()}
+ btn.textContent='Проверяем повторно…';btn.disabled=true
+ Native.recheck(guildId,row.id,generation,0)
+ }
+ box.append(desc)
+ if(!preview)box.append(btn)
+ return box
+}
+function playerList(guildId,rows,preview){
+ const section=document.createElement('details')
+ section.className='players'
+ section.innerHTML=`<summary></summary>
+  <input type=search placeholder="Поиск по нику" aria-label="Поиск по нику" autocomplete=off>
+  <div class=pageBar><button aria-label="Предыдущая страница">←</button><span aria-live=polite></span><button aria-label="Следующая страница">→</button></div>
+  <div class=cards></div><div class=pageEnd><button>Свернуть</button><button>Далее →</button></div>`
+ const summary=section.querySelector('summary'),search=section.querySelector('input')
+ const cards=section.querySelector('.cards'),range=section.querySelector('.pageBar span')
+ const [prev,next,fold,more]=section.querySelectorAll('button')
+ const pageSize=10
+ // Keep the result of a command check when paging back to the same player.
+ const cache=new Map()
+ let page=0
+ function render(){
+  const query=search.value.trim().toLowerCase()
+  const matches=query?rows.filter(row=>row.name.toLowerCase().includes(query)):rows
+  const start=page*pageSize,end=Math.min(start+pageSize,matches.length)
+  range.textContent=matches.length?(start+1)+'–'+end+' из '+matches.length:'Не найдено'
+  prev.disabled=page===0
+  next.disabled=more.hidden=end>=matches.length
+  cards.replaceChildren()
+  for(const row of matches.slice(start,end)){
+   if(!cache.has(row.id))cache.set(row.id,playerCard(guildId,row,preview))
+   cards.append(cache.get(row.id))
+  }
+ }
+ function title(){
+  summary.textContent=(section.open?'Свернуть':'Показать')+(preview?' очередь':' игроков')+' · '+rows.length
+ }
+ title()
+ section.ontoggle=()=>{
+  title()
+  if(section.open)render()
+  else cards.replaceChildren()
+ }
+ search.oninput=()=>{page=0;render()}
+ function turn(step){
+  page+=step;render();section.scrollIntoView({block:'start'})
+ }
+ prev.onclick=()=>turn(-1)
+ next.onclick=more.onclick=()=>turn(1)
+ fold.onclick=()=>{section.open=false;el('msg').scrollIntoView({block:'start'})}
+ el('list').append(section)
 }
 function done(s){
  lock(false);status()
@@ -469,19 +600,7 @@ function done(s){
  const selected=select(g,rules,stamp/1000)
  const rows=clean?selected.slice(0,+el('max').value):selected
  el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
- for(const row of rows){
- const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
- box.textContent=row.name+({ELDER:' · Старейшина',DEPUTY:' · Заместитель'}[row.role]||'');desc.textContent=row.hits.join(' • ')
- btn.textContent='Скопировать /g kick '+row.name
- btn.onclick=()=>{
- if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
- if(copyRequest)return
- copyRequest={row,btn,run:++generation,time:Date.now()}
- btn.textContent='Проверяем повторно…';btn.disabled=true
- Native.recheck(g.id,row.id,generation,0)
- }
- box.append(desc);if(!clean)box.append(btn);el('list').append(box)
- }
+ if(rows.length)playerList(g.id,rows,clean)
  el('msg').scrollIntoView({block:'start'})
  if(clean&&rows.length){
   const btn=document.createElement('button')
@@ -518,7 +637,12 @@ function begin(id,rows){
    lock(false);el('run').hidden=true
    el('msg').textContent=el('progress').textContent
    const log=document.createElement('pre');log.style.whiteSpace='pre-wrap'
-   log.textContent=queue.log.join('\n');el('list').append(log)
+   log.textContent=queue.log.join('\n')
+   if(queue.log.length){
+    const report=document.createElement('details'),title=document.createElement('summary')
+    title.textContent='Отчёт · '+queue.log.length
+    report.append(title,log);el('list').append(report)
+   }
    Native.finishRun();queue=null
   }
  })
@@ -532,7 +656,7 @@ function checked(run,serial,data){
   if(Date.now()-time>15000||document.hidden)return
   try{
    const fresh=select(JSON.parse(data),rules,Date.now()/1000)
-   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name||fresh[0].role!==row.role)return
+   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name||fresh[0].role!==row.role||fresh[0].donation!==row.donation)return
    Native.copy(row.name,el('client').value.trim())
    btn.textContent='Пример · '+row.name
   }catch(e){btn.textContent='Ошибка API · обнови состав'}

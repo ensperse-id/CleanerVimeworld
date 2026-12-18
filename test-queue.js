@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const Queue=require('./src/main/assets/queue')
 const {KickTransaction:Kick}=Queue
-const rows=[1,2,3].map(id=>({id,role:'MEMBER',name:'User'+id,hits:['Вклад < 50']}))
+const rows=[1,2,3].map(id=>({id,role:'MEMBER',donation:'PLAYER',name:'User'+id,hits:['Вклад < 50']}))
 const s={account:7,guild:22,server:'MiniGames',connected:true,foreground:true}
 const prompt={sequence:5,target:1,source:'system',action:'kick',result:'prompt',text:Kick.prompt}
 function sent(){
@@ -57,6 +57,9 @@ async function test(){
  assert.equal(c.errors,1);assert.equal(c.phase,'Ошибка API')
  const d=create();d.start();await wait(100)
  assert.equal(d.phase,'Таймаут API');assert.equal(finished,4)
+ const changed=create();changed.start()
+ changed.result(changed.serial,{...rows[0],donation:'VIP'})
+ assert.equal(changed.errors,1);changed.stop()
  console.log('queue and synthetic chat protocol OK')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
