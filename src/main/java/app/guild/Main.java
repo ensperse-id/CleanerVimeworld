@@ -274,6 +274,7 @@ public class Main extends Activity {
     }
     Prompt service=Prompt.active;
     if(service==null){js("calibrationEnded()");return;}
+    closePanel();
     panel=new GamePanel(Main.this,service,false,0,0,0,0);
     panel.calibrate();
     toast("Вернись в игру через недавние приложения и коснись кнопки чата");
@@ -333,14 +334,14 @@ public class Main extends Activity {
    });
   }
   @JavascriptInterface public String history(){return getPreferences(0).getString("history","Запусков пока нет");}
-  @JavascriptInterface public void report(String line,String journal){
+  @JavascriptInterface public void report(String phase,String journal,String name,int index,int total,int success,int errors){
    getPreferences(0).edit().putString("history",journal).apply();
-   runOnUiThread(()->{if(panel!=null)panel.update(line);});
+   runOnUiThread(()->{if(panel!=null)panel.progress(phase,name,index,total,success,errors);});
   }
-  @JavascriptInterface public void finishRun(){
+  @JavascriptInterface public void finishRun(String reason){
    runOnUiThread(()->{
-    if(panel!=null&&!panel.isClosed())toast("Очередь завершена. Отчёт в VimeUtilities");
-    closePanel();
+    if(pending!=null)pending.cancel(true);
+    if(panel!=null)panel.finish(reason);
    });
   }
   @JavascriptInterface public void load(String kind,String query){

@@ -550,7 +550,7 @@ function begin(id,guildName,rows){
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
    el('pause').disabled=!['Проверка','Интервал','Пауза'].includes(phase)
-   Native.report(line,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'))
+   Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,success,errors)
   },
   finish(){
    lock(false);el('run').hidden=true
@@ -562,7 +562,7 @@ function begin(id,guildName,rows){
     title.textContent='Отчёт · '+queue.log.length
     report.append(title,log);el('list').append(report)
    }
-   Native.finishRun();queue=null
+   Native.finishRun(queue.phase);queue=null
   }
  })
  queue.show()

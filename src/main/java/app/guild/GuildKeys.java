@@ -11,21 +11,31 @@ public class GuildKeys extends InputMethodService {
  static String pending;
  public void onDestroy(){if(visible.get()==this)visible.clear();super.onDestroy();}
  // Only permit a newly opened, empty game editor. Never retry a partial write.
- static boolean sendCommand(long after,String command){
+ static ChatInput.Result sendCommand(long after,String command){
   GuildKeys ime=visible.get();
-  if(ime==null||ime.opened<after||!ime.isInputViewShown())return false;
+  if(ime==null||ime.opened<after||!ime.isInputViewShown())return ChatInput.Result.WAIT;
   EditorInfo info=ime.getCurrentInputEditorInfo();
-  if(info==null||!Main.GAME.equals(info.packageName)||!plainText(info))return false;
+  if(info==null||!Main.GAME.equals(info.packageName)||!plainText(info))return ChatInput.Result.BLOCKED;
   InputConnection connection=ime.getCurrentInputConnection();
-  if(connection==null)return false;
+  if(connection==null)return ChatInput.Result.WAIT;
   ExtractedText t=connection.getExtractedText(new ExtractedTextRequest(),0);
-  if(t==null||t.text==null||t.startOffset!=0||t.text.length()!=0)return false;
-  if(!connection.commitText(command,1))return false;
+  if(t==null||t.text==null)return ChatInput.Result.WAIT;
+  boolean gameField=ChatInput.FIELD.equals(ime.gameField(info));
+  if(t.startOffset!=0||!ChatInput.empty(t.text,gameField,t.selectionStart,t.selectionEnd))return ChatInput.Result.BLOCKED;
+  String before=t.text.toString();
+  if(!connection.commitText(command,1))return ChatInput.Result.BLOCKED;
   t=connection.getExtractedText(new ExtractedTextRequest(),0);
-  if(t==null||t.startOffset!=0||!command.contentEquals(String.valueOf(t.text))||
-    ime.getCurrentInputConnection()!=connection)return false;
+  if(t==null||t.startOffset!=0||!ChatInput.written(before,t.text,command)||
+    ime.getCurrentInputConnection()!=connection)return ChatInput.Result.BLOCKED;
+  if(gameField){
+   return connection.performEditorAction(EditorInfo.IME_ACTION_DONE)?ChatInput.Result.SENT:ChatInput.Result.BLOCKED;
+  }
   ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
-  return true;
+  return ChatInput.Result.SENT;
+ }
+ private String gameField(EditorInfo info){
+  try{return getPackageManager().getResourcesForApplication(Main.GAME).getResourceName(info.fieldId);}
+  catch(Exception unavailable){return "";}
  }
  long opened;
  static long until;
