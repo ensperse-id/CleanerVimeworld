@@ -189,7 +189,7 @@ final class GamePanel {
 
 
  void approve(int guild,org.json.JSONArray rows)throws Exception{
-  if(rows.length()==0||rows.length()>500)throw new IllegalArgumentException();
+  if(rows.length()==0)throw new IllegalArgumentException();
   this.guild=guild;
   for(int i=0;i<rows.length();i++){
    org.json.JSONObject row=rows.getJSONObject(i);
@@ -325,7 +325,7 @@ final class GamePanel {
   if(result==ChatInput.Result.WAIT)result=GuildKeys.sendCommand(opened,command,valid);
   if(result==ChatInput.Result.WAIT){
    update("Подключаем ввод…");
-   timer.postDelayed(this::tryInput,150);
+   timer.postDelayed(this::tryInput,50);
   }else if(result==ChatInput.Result.BLOCKED)abort("Ввод не подтверждён. Проверь поле чата");
   return result==ChatInput.Result.SENT;
  }

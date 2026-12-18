@@ -63,6 +63,9 @@ final class Api {
   state="DEV · подключён";
  }
  void failed(){state=left==0?"Лимит API":"Ошибка проверки API";}
+ long retryAfter(){
+  return left==0?Math.max(0,reset-SystemClock.elapsedRealtime()):0;
+ }
  private String request(String path,String t)throws Exception{
   if(left==0&&SystemClock.elapsedRealtime()<reset)throw new IOException();
   HttpURLConnection c=(HttpURLConnection)new URL("https://api.vimeworld.com/"+path).openConnection();
@@ -96,13 +99,21 @@ final class Api {
   JSONObject g=new JSONObject(request("guild/get?"+kind+"="+URLEncoder.encode(query,"UTF-8"),t));
   if(!query.equalsIgnoreCase(g.optString(kind,""))||g.getInt("id")<=0)throw new IOException();
   JSONArray members=g.getJSONArray("members");
+  if(only>0){
+   JSONArray candidate=new JSONArray();
+   for(int i=0;i<members.length();i++){
+    JSONObject member=members.getJSONObject(i);
+    if(member.getJSONObject("user").getInt("id")==only)candidate.put(member);
+   }
+   if(candidate.length()>1)throw new IOException();
+   members=candidate;
+  }
   JSONObject live=new JSONObject();
   for(int i=0;i<members.length();i+=50){
    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
    StringBuilder ids=new StringBuilder();
    for(int j=i;j<Math.min(i+50,members.length());j++){
     int id=members.getJSONObject(j).getJSONObject("user").getInt("id");
-    if(only>0&&id!=only)continue;
     if(ids.length()>0)ids.append(',');
     ids.append(id);
    }

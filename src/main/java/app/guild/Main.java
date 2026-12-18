@@ -271,7 +271,7 @@ public class Main extends Activity {
   @JavascriptInterface public boolean panel(int guild,String approved,float x,float y,int delay,int timeout){
    if(!available())return false;
    if(!overlayAllowed()){toast("Разреши показ панели");return false;}
-   if(x<=0||x>30||y<1||y>99||guild<1||timeout<3000||delay<250)return false;
+   if(x<=0||x>30||y<1||y>99||guild<1||timeout<3000||delay<0)return false;
    runOnUiThread(()->{
     installPanel(false,x,y,delay,timeout);
     if(panel==null)return;
@@ -333,7 +333,11 @@ public class Main extends Activity {
      data=g.toString();
     }
     catch(Exception e){
-     runOnUiThread(()->{if(panel==active)active.abort("Ошибка API или неполные данные");});return;
+     if(Thread.currentThread().isInterrupted()||panel!=active)return;
+     long wait=api.retryAfter();
+     if(wait>0)js("limited("+run+","+serial+","+wait+")");
+     else js("checked("+run+","+serial+",'')");
+     return;
     }
     if(Thread.currentThread().isInterrupted()||panel!=active)return;
     js("checked("+run+","+serial+","+JSONObject.quote(data)+")");

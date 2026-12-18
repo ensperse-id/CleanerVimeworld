@@ -1,6 +1,6 @@
 class ReviewQueue {
  constructor(rows,settings,io){
-  this.rows=rows.slice(0,settings.max)
+  this.rows=rows.slice()
   this.settings=settings
   this.io=io
   this.index=this.errors=this.serial=this.sentCount=0
@@ -55,12 +55,18 @@ class ReviewQueue {
   this.invalidate()
   this.index++
   if(this.index===this.rows.length)return this.stop('Завершено')
-  this.phase='Интервал'
+  this.next()
+ }
+ limited(serial,ms){
+  if(this.finished||this.phase!=='Проверка'||serial!==this.serial)return
+  if(!Number.isFinite(ms)||ms<=0||ms>300000)return this.stop('Лимит API')
+  this.invalidate()
+  this.phase='Лимит API'
   this.show()
-  this.timer=setTimeout(()=>this.next(),this.settings.delay)
+  this.timer=setTimeout(()=>this.next(),ms)
  }
  pause(){
-  if(!['Проверка','Интервал'].includes(this.phase)||this.finished)return
+  if(!['Проверка','Лимит API'].includes(this.phase)||this.finished)return
   this.invalidate()
   this.phase='Пауза'
   this.show()

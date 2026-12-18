@@ -4,7 +4,7 @@ const rows=[1,2,3].map(id=>({id,role:'MEMBER',donation:'PLAYER',name:'User'+id,h
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 async function test(){
  let calls=[],kicks=[],finished=0
- const create=()=>new Queue(rows,{guild:22,max:2,delay:5,timeout:80},{
+ const create=()=>new Queue(rows.slice(0,2),{guild:22,timeout:80},{
   check:(r,n)=>calls.push(n),kick:(r,n)=>kicks.push(n),show(){},finish(){finished++}
  })
  const q=create()
@@ -14,7 +14,6 @@ async function test(){
  assert.equal(kicks.length,1);assert.equal(q.index,0)
  q.completed(kicks[0]+1);assert.equal(q.index,0)
  q.completed(kicks[0]);q.completed(kicks[0]);assert.equal(q.sentCount,1)
- await wait(15)
  assert.equal(calls.length,3)
  q.result(calls[2],{...rows[1],role:'ELDER'})
  assert.equal(q.index,2);assert.equal(q.errors,1);assert.equal(finished,1)
@@ -35,11 +34,28 @@ async function test(){
  next.completed(first);next.completed(first)
  assert.equal(next.index,1);assert.equal(next.errors,0);assert.equal(next.sentCount,1)
  assert.match(next.log[0],/команды отправлены/)
- await wait(15)
  assert.equal(next.phase,'Проверка')
  next.result(next.serial,rows[1]);next.completed(kicks.at(-1))
  assert.equal(next.index,2);assert.equal(next.sentCount,2)
  assert.equal(next.phase,'Завершено')
+ const many=Array.from({length:600},(_,id)=>({...rows[0],id:id+1,name:'User'+(id+1)}))
+ const full=new Queue(many,{max:10,delay:3000,timeout:1000},{
+  check(r,n){calls.push(n)},kick(r,n){kicks.push(n)},show(){},finish(){}
+ })
+ full.start()
+ for(const row of many){
+  assert.equal(full.phase,'Проверка')
+  full.result(calls.at(-1),row)
+  assert.equal(full.phase,'Выполнение')
+  full.completed(kicks.at(-1))
+ }
+ assert.equal(full.phase,'Завершено');assert.equal(full.sentCount,600)
+ const quota=create();quota.start()
+ const old=quota.serial;quota.limited(old,5);quota.result(old,rows[0])
+ assert.equal(quota.phase,'Лимит API');assert.equal(quota.index,0)
+ await wait(15);assert.equal(quota.phase,'Проверка');assert.equal(quota.index,0)
+ quota.limited(quota.serial,5);quota.stop()
+ const checks=calls.length;await wait(15);assert.equal(calls.length,checks)
  console.log('queue, cancellation and command counts OK')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

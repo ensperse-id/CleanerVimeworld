@@ -95,14 +95,6 @@
 <small>Исключения и защита онлайн сохраняются. Если скин проверить не удалось, при включённой галочке игрока пропустим. Скин не доказывает, что игрок — бот. Проверь очередь до запуска.</small>
 <button type=button onclick="el('botDialog').close()">Понятно</button>
 </dialog>
-<dialog id=startDialog aria-labelledby=startTitle aria-describedby="startInfo gameWarning">
-<h2 id=startTitle>Начать чистку?</h2>
-<p id=startGuild></p>
-<p id=gameWarning></p>
-<small id=startInfo></small>
-<button id=reviewQueue type=button>Показать очередь</button>
-<button id=cancelStart type=button autofocus>Отмена</button>
-</dialog>
 <dialog id=options aria-labelledby=settingsTitle>
 <div class=settingsBar><h2 id=settingsTitle>Настройки</h2>
 <button type=button id=closeOptions aria-label="Закрыть настройки" onclick="el('options').close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
@@ -118,9 +110,8 @@
 <small>Для /api dev открой MiniGames, включи службу и настрой кнопку чата. Вернись в игру через недавние приложения.</small>
 <details open><summary>Автоматизация</summary>
 <button type=button onclick="openSetup()">Настроить разрешения</button>
-<label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
-<label>Интервал, мс<input type=number id=delay min=500 max=60000 value=3000 required></label>
-<label>После открытия чата, мс<input type=number id=chat min=250 max=5000 value=900 required></label>
+<label>После открытия чата, мс<input type=number id=chat min=0 max=5000 value=0 required></label>
+<small>При 0 мс ввод начинается, как только поле чата готово.</small>
 <label>Таймаут API и ввода, с<input type=number id=timeout min=3 max=120 value=20 required></label>
 </details>
 <details><summary>Отчёт последнего запуска</summary><pre id=log></pre></details>
@@ -158,6 +149,7 @@ for(const key of donationKeys){
 }
 const controls=[...document.querySelectorAll('input,select')]
 const prefs=JSON.parse(Native.settings())
+if('delay' in prefs&&Number(prefs.chat)===900)delete prefs.chat
 controls.forEach(x=>{if(x.id in prefs)x[x.type==='checkbox'?'checked':'value']=prefs[x.id]})
 function guildField(){
  const field=el('guild'),kind=el('kind').value
@@ -308,8 +300,6 @@ function checkLaunch(error){
 el('start').onclick=e=>{
  if(!checkLaunch(el('startError')))e.preventDefault()
 }
-const startDialog=el('startDialog')
-el('cancelStart').onclick=()=>startDialog.close()
 el('form').onsubmit=e=>{
  e.preventDefault()
  const starting=e.submitter===el('start')
@@ -321,30 +311,21 @@ el('form').onsubmit=e=>{
  if(starting){
   const state=Native.gameState()
   if(state==='noService'){el('startError').hidden=false;return}
-  const warning={
-   missing:'Клиент VimeWorld не найден или отключён.',
-   notVisible:'Окно VimeWorld не видно. Игра может быть в фоне.',
-   visible:''
-  }[state]??'Не удалось проверить окно VimeWorld.'
-  el('gameWarning').hidden=!warning
-  el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
-  el('startGuild').textContent='Гильдия · '+el('guild').value.trim()+
-   (el('bots').checked?' · Учитываем стандартные скины Алекс и Стива':'')
-  el('startInfo').textContent='Проверь аккаунт, гильдию и сервер в игре. После «Старт» за каждым /g kick следует /guild confirm. Заверши другие действия гильдии заранее. Отчёт показывает отправку команд. Результат проверь в игре.'
-  el('reviewQueue').onclick=()=>{
-   if(!startDialog.open)return
-   startDialog.close()
-   if(checkLaunch(el('startError')))loadRoster(true,filters,min)
+  if(state==='missing'){
+   change()
+   el('msg').textContent='Откройте VimeWorld и зайдите на сервер MiniGames'
+   el('msg').scrollIntoView({block:'nearest'})
+   return
   }
-  startDialog.showModal()
+  loadRoster(true,filters,min,state)
   return
  }
  loadRoster(false,filters,min)
 }
-function loadRoster(starting,filters,min){
+function loadRoster(starting,filters,min,state){
  change()
  clean=starting
- rules={filters,min,bots:el('bots').checked,protectOfficer:el('protectOfficer').checked,
+ rules={filters,min,gameState:state,bots:el('bots').checked,protectOfficer:el('protectOfficer').checked,
   protectedRanks:donationKeys.filter(key=>el('protect_'+key).checked),
   protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
  savePrefs()
@@ -435,13 +416,15 @@ function done(s){
 }
 function showRoster(g,missing){
  lock(false)
- const selected=select(g,rules,Date.now()/1000)
- const rows=clean?selected.slice(0,+el('max').value):selected
+ const rows=select(g,rules,Date.now()/1000)
  el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'
  if(missing)el('msg').textContent+=' Пропущено без данных о скине: '+missing+'.'
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
  if(clean&&rows.length){
+  const hint=document.createElement('small')
+  hint.textContent=(rules.gameState==='visible'?'':'Если игра свёрнута, вернись в MiniGames. ')+'Перед стартом проверь гильдию и аккаунт. Команды уйдут по всей очереди.'
+  el('list').append(hint)
   const btn=document.createElement('button')
   btn.type='button'
   btn.id='confirm'
@@ -513,7 +496,7 @@ function setupChanged(){
  const complete=[access,overlay,point&&!calibrating].filter(Boolean).length
  const limits=[...el('options').querySelectorAll('input')].every(x=>x.validity.valid)
  const ready=complete===3&&limits
- el('setupHint').textContent=!limits?'Проверь лимит и задержки в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 3'
+ el('setupHint').textContent=!limits?'Проверь задержку и таймаут в настройках':ready?'✓ Всё настроено':'Готово · '+complete+' из 3'
  if(ready){
   el('startError').hidden=true
   if(el('launchError'))el('launchError').hidden=true
@@ -530,7 +513,7 @@ function begin(id,guildName,rows){
  if(!Native.panel(id,JSON.stringify(rows.map(({id,name})=>({id,name}))),+el('x').value,+el('y').value,+el('chat').value,+el('timeout').value*1000))return
  lock(true);el('list').replaceChildren();el('run').hidden=false
  el('msg').textContent='Нажми «Старт» в игре. Если игра не открылась, выбери VimeWorld в недавних приложениях.'
- queue=new ReviewQueue(rows,{guild:id,max:rows.length,delay:+el('delay').value,timeout:+el('timeout').value*1000},{
+ queue=new ReviewQueue(rows,{guild:id,timeout:+el('timeout').value*1000},{
   check(row,serial){Native.recheck(id,row.id,run,serial,rules.bots)},
   kick(row,serial){Native.kick(run,serial,row.id,row.name)},
   show(phase,name,i,n,errors,log,sentCount){
@@ -538,7 +521,7 @@ function begin(id,guildName,rows){
     phase+' · '+name+' '+i+'/'+n+' · отправлено пар команд '+sentCount+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
-   el('pause').disabled=!['Проверка','Интервал','Пауза'].includes(phase)
+   el('pause').disabled=!['Проверка','Лимит API','Пауза'].includes(phase)
    Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,sentCount,errors)
   },
   finish(){
@@ -558,6 +541,9 @@ function begin(id,guildName,rows){
 }
 function completed(run,serial){
  if(queue&&generation===run)queue.completed(serial)
+}
+function limited(run,serial,ms){
+ if(queue&&generation===run)queue.limited(serial,ms)
 }
 function checked(run,serial,data){
  if(!queue||generation!==run)return
