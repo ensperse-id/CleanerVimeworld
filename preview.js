@@ -4,7 +4,7 @@ function demo(){
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
+  gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   recheck(id,user,run,serial){
    const g=window.sample

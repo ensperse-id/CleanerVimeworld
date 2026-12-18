@@ -119,3 +119,9 @@ dialog input[type=number]{width:90px}
 .cards article{overflow-wrap:anywhere}
 .cards article small{margin-bottom:0}
 #list pre{overflow-wrap:anywhere}
+
+#startDialog{max-width:380px;padding:20px}
+#startGuild{color:#93cdff;margin:6px 0 14px;overflow-wrap:anywhere}
+#gameWarning{padding:12px 14px;border:1px solid #735535;border-radius:14px;background:#302433;color:#ffd299;font-size:14px;line-height:1.45}
+#startInfo{line-height:1.5}
+#reviewQueue{background:#236cdf}

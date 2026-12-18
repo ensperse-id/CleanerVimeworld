@@ -143,6 +143,15 @@ public class Main extends Activity {
   @JavascriptInterface public void automatic(float x,float y,int delay,int timeout){
    if(available())runOnUiThread(()->installPanel(true,x,y,delay,timeout));
   }
+  @JavascriptInterface public String gameState(){
+   try{
+    if(!getPackageManager().getApplicationInfo(GAME,0).enabled)return "missing";
+    Prompt service=Prompt.active;
+    if(service==null)return "noService";
+    return GamePanel.visible(service)?"visible":"notVisible";
+   }catch(android.content.pm.PackageManager.NameNotFoundException e){return "missing";}
+   catch(RuntimeException e){return "unknown";}
+  }
   @JavascriptInterface public boolean panel(){
    if(!available())return false;
    runOnUiThread(()->installPanel(false,0,0,0,0));return true;

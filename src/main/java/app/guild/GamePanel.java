@@ -47,13 +47,23 @@ final class GamePanel {
   expires=SystemClock.elapsedRealtime()+120000;
   timer.post(this::poll);
  }
+ private static boolean isGame(AccessibilityNodeInfo root){
+  if(root==null||!Main.GAME.contentEquals(String.valueOf(root.getPackageName())))return false;
+  for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(Main.GAME+":id/main_game_render_view"))
+   if(n.isVisibleToUser())return true;
+  return false;
+ }
+ static boolean visible(Prompt service){
+  // Android may omit a running game covered by another app.
+  for(AccessibilityWindowInfo w:service.getWindows()){
+   if(w.getType()==AccessibilityWindowInfo.TYPE_APPLICATION&&isGame(w.getRoot()))return true;
+  }
+  return false;
+ }
  private AccessibilityNodeInfo game(){
   AccessibilityNodeInfo root=service.getRootInActiveWindow();
-  if(root==null||!Main.GAME.contentEquals(String.valueOf(root.getPackageName())))return null;
-  if(window!=-1&&root.getWindowId()!=window)return null;
-  for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(Main.GAME+":id/main_game_render_view"))
-   if(n.isVisibleToUser())return root;
-  return null;
+  if(!isGame(root)||(window!=-1&&root.getWindowId()!=window))return null;
+  return root;
  }
  private boolean online(){
   ConnectivityManager cm=service.getSystemService(ConnectivityManager.class);

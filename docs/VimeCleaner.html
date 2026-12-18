@@ -123,6 +123,12 @@ dialog input[type=number]{width:90px}
 .cards article{overflow-wrap:anywhere}
 .cards article small{margin-bottom:0}
 #list pre{overflow-wrap:anywhere}
+
+#startDialog{max-width:380px;padding:20px}
+#startGuild{color:#93cdff;margin:6px 0 14px;overflow-wrap:anywhere}
+#gameWarning{padding:12px 14px;border:1px solid #735535;border-radius:14px;background:#302433;color:#ffd299;font-size:14px;line-height:1.45}
+#startInfo{line-height:1.5}
+#reviewQueue{background:#236cdf}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -168,6 +174,14 @@ dialog input[type=number]{width:90px}
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
+<dialog id=startDialog aria-labelledby=startTitle aria-describedby="startInfo gameWarning">
+<h2 id=startTitle>Начать чистку?</h2>
+<p id=startGuild></p>
+<p id=gameWarning></p>
+<small id=startInfo></small>
+<button id=reviewQueue type=button>Показать очередь</button>
+<button id=cancelStart type=button autofocus>Отмена</button>
+</dialog>
 <dialog id=options aria-labelledby=settingsTitle>
 <div class=settingsBar><h2 id=settingsTitle>Настройки</h2>
 <button type=button id=closeOptions aria-label="Закрыть настройки" onclick="el('options').close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
@@ -202,7 +216,7 @@ dialog input[type=number]{width:90px}
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
+  gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   recheck(id,user,run,serial){
    const g=window.sample
@@ -480,7 +494,7 @@ document.addEventListener('pointerdown',event=>{
   {transform:'scale(1)'}
  ],{duration:260,easing:'ease-out'})
 })
-let rules,clean,queue,generation=0
+let rules,clean,queue,generation=0,usePanel=false
 function optionsOpen(){
  el('log').textContent=Native.history()
  el('options').showModal()
@@ -513,13 +527,46 @@ function change(){Native.reset();
 change()
 el('form').oninput=()=>{change();savePrefs()}
 el('options').oninput=()=>{change();savePrefs()}
+const startDialog=el('startDialog')
+el('cancelStart').onclick=()=>startDialog.close()
 el('form').onsubmit=e=>{
- e.preventDefault();change()
- clean=e.submitter===el('start')
- if(clean&&!valid()){optionsOpen();valid();return}
+ e.preventDefault()
+ const starting=e.submitter===el('start')
+ if(starting&&!valid()){optionsOpen();valid();return}
  const filters=fields.map((s,i)=>[i,+el('v'+i).value,s]).filter(([i])=>el('c'+i).checked)
  const min=[filters.length,1,+el('num').value][el('mode').selectedIndex]
  if(!filters.length||min>filters.length||!el('guild').value.trim()){el('msg').textContent='Проверь гильдию, условия и число совпадений';return}
+ if(starting){
+  const state=Native.gameState()
+  const warning={
+   missing:'Клиент VimeWorld не найден или отключён.',
+   noService:'Служба специальных возможностей выключена. Проверить окно игры не удалось.',
+   notVisible:'Окно VimeWorld не видно. Игра может быть в фоне.',
+   visible:''
+  }[state]??'Не удалось проверить окно VimeWorld.'
+  const panel=el('overlay').checked
+  const canWait=panel&&state!=='missing'&&state!=='noService'
+  el('gameWarning').hidden=!warning
+  el('gameWarning').textContent=warning+' Откройте VimeWorld и зайдите на сервер MiniGames.'
+  el('startGuild').textContent='Гильдия · '+el('guild').value.trim()
+  el('startInfo').textContent='Сначала покажем очередь. Исключений не будет. '+
+   (!el('dry').checked?'Реальная отправка команд заблокирована.':
+    canWait?'После подтверждения теста вернись в уже открытую игру.':
+    panel?'Для этого теста панель недоступна. Можно продолжить без игры.':'Тест можно пройти без игры.')
+  el('reviewQueue').onclick=()=>{
+   if(!startDialog.open)return
+   startDialog.close()
+   loadRoster(true,canWait,filters,min)
+  }
+  startDialog.showModal()
+  return
+ }
+ loadRoster(false,false,filters,min)
+}
+function loadRoster(starting,panel,filters,min){
+ change()
+ clean=starting
+ usePanel=panel
  rules={filters,min,protectOfficer:el('protectOfficer').checked,
   protectedRanks:donationKeys.filter(key=>el('protect_'+key).checked),
   protectElder:el('protectElder').checked,protectDeputy:el('protectDeputy').checked,keep:el('keep').value.toLowerCase().split(/[,\s]+/)}
@@ -604,7 +651,7 @@ function lock(b){
 }
 function begin(id,rows){
  const run=++generation
- const panel=el('overlay').checked
+ const panel=usePanel
  if(panel&&!Native.panel())return
  lock(true);el('list').replaceChildren();el('run').hidden=false
  el('msg').textContent=panel?'Вернись в игру через недавние приложения и нажми Старт':'Тест без отправки команд · ответы смоделированы'
