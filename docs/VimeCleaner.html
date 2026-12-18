@@ -41,7 +41,7 @@ details{margin:14px 0;padding:0 14px}
 summary{padding:15px 0;list-style:none}summary::-webkit-details-marker{display:none}
 summary svg{color:#75c8ff;margin-right:10px}
 summary:after{content:'＋';float:right;color:#abc7f1}details[open] summary:after{content:'−'}
-#keep,#client,button:not(#gear){width:100%}
+#keep,button:not(#gear){width:100%}
 small{display:block;color:#a8bbd8;font-size:13px;margin:9px 0 14px}
 #go{min-height:55px;background:linear-gradient(110deg,#3165ed,#209af1);font-size:17px;box-shadow:inset 0 1px #ffffff4a,0 6px 20px #0943bf38}
 #go svg{margin-right:9px}
@@ -121,6 +121,7 @@ dialog input[type=number]{width:90px}
 .pageBar button:not(#gear){width:48px;font-size:18px}
 .pageEnd button{flex:1}
 .cards article{overflow-wrap:anywhere}
+.cards article small{margin-bottom:0}
 #list pre{overflow-wrap:anywhere}
 </style>
 <header>
@@ -192,11 +193,10 @@ dialog input[type=number]{width:90px}
 <label>X, %<input type=number id=x min=0.1 max=30 step=0.1></label>
 <label>Y, %<input type=number id=y min=1 max=99 step=0.1></label>
 </details>
-<details><summary>Журнал последнего запуска</summary><pre id=log></pre></details><h2>Клавиатура команд</h2><small>Клавиатура показывает имя пакета текущего приложения. Проверь здесь точное имя пакета игры, чтобы разрешить вставку команды. После вставки кика на 30 секунд доступна кнопка /guild confirm. Используй её только при новом запросе сервера для этого игрока. Оставь пустым для обычного копирования.</small>
-<input id=client value="com.vimeworld.launcher" placeholder="Имя пакета VimeWorld">
+<details><summary>Журнал последнего запуска</summary><pre id=log></pre></details>
+<h2>Клавиатура команд</h2>
+<small>Для запроса /api dev можно выбрать клавиатуру «Гильдия · команды» в игровом чате.</small>
 <button type=button onclick="Native.keyboard()">Настройки клавиатур</button>
-<p>Автовставка · Android 11+</p>
-<small>По желанию включи «Гильдия · проверка запроса». Служба получает снимок всего экрана при открытии клавиатуры команд в разрешённой игре с активным заданием. Снимки обрабатываются в памяти устройства. Дождись «Готово» до вставки кика. После отправки снова открой чат с этой клавиатурой. Если распознан запрос, появится текст /guild confirm. Проверь, что запрос относится к нужному игроку, перед отправкой.</small>
 <button type=button onclick="Native.access()">Специальные возможности</button><p><button onclick="if(valid()) {savePrefs();el('options').close()}">Сохранить</button></p></dialog></main>
 <script>(function demo(){
  const help=()=>alert('Эта настройка доступна на Android')
@@ -208,7 +208,6 @@ dialog input[type=number]{width:90px}
    const g=window.sample
    checked(run,serial,JSON.stringify({...g,live:{[user]:g.live[user]}}))
   },reset(){},save(){},keyboard:help,access:help,
-  copy(name){alert('Пример команды /g kick '+name)},
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)
@@ -481,7 +480,7 @@ document.addEventListener('pointerdown',event=>{
   {transform:'scale(1)'}
  ],{duration:260,easing:'ease-out'})
 })
-let rules,stamp,clean,queue,copyRequest,generation=0
+let rules,clean,queue,generation=0
 function optionsOpen(){
  el('log').textContent=Native.history()
  el('options').showModal()
@@ -505,7 +504,7 @@ function savePrefs(){
  controls.forEach(x=>{data[x.id]=x.type==='checkbox'?x.checked:x.value})
  Native.save(JSON.stringify(data))
 }
-function change(){copyRequest=null;Native.reset();
+function change(){Native.reset();
  el('list').replaceChildren();el('msg').textContent=''
  fields.forEach((s,i)=>el('v'+i).disabled=!el('c'+i).checked)
  el('count').style.display=el('mode').selectedIndex===2?'flex':'none'
@@ -528,27 +527,18 @@ el('form').onsubmit=e=>{
  lock(true);el('msg').textContent='Проверяем состав и онлайн…'
  el('msg').scrollIntoView({block:'start'});Native.load(el('kind').value,el('guild').value.trim())
 }
-function playerCard(guildId,row,preview){
- const box=document.createElement('article'), desc=document.createElement('small'), btn=document.createElement('button')
+function playerCard(row){
+ const box=document.createElement('article'), desc=document.createElement('small')
  box.textContent=row.name+({OFFICER:' · Офицер',ELDER:' · Старейшина',DEPUTY:' · Заместитель'}[row.role]||'')
  const badge=document.createElement('span')
  badge.className='donationBadge'
  badge.textContent=row.donation.split('+').map(k=>donations[k]).join(' + ')
  box.append(badge)
  desc.textContent=row.hits.join(' • ')
- btn.textContent='Скопировать /g kick '+row.name
- btn.onclick=()=>{
- if(Date.now()-stamp>60000){change();el('msg').textContent='Обнови проверку перед копированием';return}
- if(copyRequest)return
- copyRequest={row,btn,run:++generation,time:Date.now()}
- btn.textContent='Проверяем повторно…';btn.disabled=true
- Native.recheck(guildId,row.id,generation,0)
- }
  box.append(desc)
- if(!preview)box.append(btn)
  return box
 }
-function playerList(guildId,rows,preview){
+function playerList(rows,preview){
  const section=document.createElement('details')
  section.className='players'
  section.innerHTML=`<summary></summary>
@@ -559,8 +549,6 @@ function playerList(guildId,rows,preview){
  const cards=section.querySelector('.cards'),range=section.querySelector('.pageBar span')
  const [prev,next,fold,more]=section.querySelectorAll('button')
  const pageSize=10
- // Keep the result of a command check when paging back to the same player.
- const cache=new Map()
  let page=0
  function render(){
   const query=search.value.trim().toLowerCase()
@@ -569,11 +557,7 @@ function playerList(guildId,rows,preview){
   range.textContent=matches.length?(start+1)+'–'+end+' из '+matches.length:'Не найдено'
   prev.disabled=page===0
   next.disabled=more.hidden=end>=matches.length
-  cards.replaceChildren()
-  for(const row of matches.slice(start,end)){
-   if(!cache.has(row.id))cache.set(row.id,playerCard(guildId,row,preview))
-   cards.append(cache.get(row.id))
-  }
+  cards.replaceChildren(...matches.slice(start,end).map(playerCard))
  }
  function title(){
   summary.textContent=(section.open?'Свернуть':'Показать')+(preview?' очередь':' игроков')+' · '+rows.length
@@ -596,11 +580,11 @@ function playerList(guildId,rows,preview){
 function done(s){
  lock(false);status()
  try{
- const g=JSON.parse(s);stamp=Date.now()
- const selected=select(g,rules,stamp/1000)
+ const g=JSON.parse(s)
+ const selected=select(g,rules,Date.now()/1000)
  const rows=clean?selected.slice(0,+el('max').value):selected
- el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут. Проверь ник и гильдию перед отправкой.'
- if(rows.length)playerList(g.id,rows,clean)
+ el('msg').textContent=g.name+' #'+g.id+' · '+(clean?'В очереди ':'Подходят ')+rows.length+' из '+g.members.length+'. Состав может отставать на 10 минут.'
+ if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
  if(clean&&rows.length){
   const btn=document.createElement('button')
@@ -649,19 +633,6 @@ function begin(id,rows){
  if(panel)queue.show();else queue.start()
 }
 function checked(run,serial,data){
- if(serial===0&&copyRequest?.run===run){
-  const {row,btn,time}=copyRequest
-  copyRequest=null
-  btn.textContent='Пропуск · обнови состав'
-  if(Date.now()-time>15000||document.hidden)return
-  try{
-   const fresh=select(JSON.parse(data),rules,Date.now()/1000)
-   if(fresh.length!==1||fresh[0].id!==row.id||fresh[0].name!==row.name||fresh[0].role!==row.role||fresh[0].donation!==row.donation)return
-   Native.copy(row.name,el('client').value.trim())
-   btn.textContent='Пример · '+row.name
-  }catch(e){btn.textContent='Ошибка API · обнови состав'}
-  return
- }
  if(!queue||generation!==run)return
  try{
   const g=JSON.parse(data)

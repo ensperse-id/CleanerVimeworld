@@ -10,7 +10,6 @@ function demo(){
    const g=window.sample
    checked(run,serial,JSON.stringify({...g,live:{[user]:g.live[user]}}))
   },reset(){},save(){},keyboard:help,access:help,
-  copy(name){alert('Пример команды /g kick '+name)},
   load(){
    const g={id:7,self:1,name:'Демо',live:{},members:[]}
    const now=Math.floor(Date.now()/1000)
@@ -29,7 +28,7 @@ let page=read('index.html').replace('<link rel=stylesheet href=style.css>','<sty
  .replace('<script src=sky.js></script>','<script>('+demo.toString()+')();'+read('sky.js')+'</script>')
  .replace('<script src=queue.js></script>','<script>'+read('queue.js')+'</script>')
  .replace('<script src=rules.js></script>','<script>'+read('rules.js')+'</script>')
- .replace('Проверка никого не исключает','Демо · Вымышленные игроки').replace("btn.textContent='Скопировано · '+row.name","btn.textContent='Пример · '+row.name")
+ .replace('Проверка никого не исключает','Демо · Вымышленные игроки')
 for(const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1])
 fs.mkdirSync('docs',{recursive:true})
 fs.writeFileSync('docs/VimeCleaner.html',page)

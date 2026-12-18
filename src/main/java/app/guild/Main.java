@@ -16,7 +16,6 @@ public class Main extends Activity {
  Api api;
  volatile Future<?> pending;
  GamePanel panel;
- boolean resumed;
  String notice;
  String link;
  static final String GAME="com.vimeworld.launcher";
@@ -52,7 +51,7 @@ public class Main extends Activity {
   view.loadUrl("file:///android_asset/index.html");
  }
  public void onResume(){
-  super.onResume();resumed=true;
+  super.onResume();
   if(notice!=null){toast(notice);notice=null;}
   if(link!=null){
    String page=link;link=null;
@@ -61,7 +60,6 @@ public class Main extends Activity {
     .setPositiveButton("Открыть",(d,w)->openPage(page)).setNegativeButton("Отмена",null).show();
   }
  }
- public void onPause(){resumed=false;super.onPause();}
  public void onDestroy(){
   closePanel();work.shutdownNow();view.destroy();super.onDestroy();
  }
@@ -138,16 +136,6 @@ public class Main extends Activity {
   @JavascriptInterface public void access(){runOnUiThread(()->startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));}
   @JavascriptInterface public void keyboard(){runOnUiThread(()->startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));}
   @JavascriptInterface public void reset(){runOnUiThread(GuildKeys::clear);}
-  @JavascriptInterface public void copy(String name,String client){
-   if(name.matches("[\\p{L}0-9_]{1,32}"))runOnUiThread(()->{
-    if(!resumed||!hasWindowFocus())return;
-    GuildKeys.clear();
-    if(client.matches("[a-zA-Z0-9_.]+")&&client.contains(".")){
-     getSharedPreferences("client",0).edit().putString("package",client).apply();
-     GuildKeys.prepare(name);
-    }
-    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Guild","/g kick "+name));});
-  }
   @JavascriptInterface public String status(){return api.status();}
   @JavascriptInterface public void token(){runOnUiThread(Main.this::tokenDialog);}
   @JavascriptInterface public void verify(){verifyToken("");}
