@@ -8,6 +8,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.WindowManager;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.widget.*;
 
@@ -16,6 +19,8 @@ final class OverlayCard extends LinearLayout {
  final TextView title,status,position,success,errors,action;
  final ImageView icon;
  final View bar;
+ final LinearLayout stats;
+ final FrameLayout meter;
  final boolean dev;
  private boolean compact;
 
@@ -47,12 +52,12 @@ final class OverlayCard extends LinearLayout {
   status.setPadding(dp(3),dp(2),dp(3),dp(7));
   status.setMaxLines(3);status.setEllipsize(TextUtils.TruncateAt.END);
   body.addView(status);
-  FrameLayout meter=new FrameLayout(c);
+  meter=new FrameLayout(c);
   meter.setBackground(shape(0xff223657,0xff223657,3,false));
   bar=new View(c);bar.setBackground(shape(0xff356afa,0xff52ceff,3,false));
   bar.setPivotX(0);bar.setScaleX(0);
   meter.addView(bar,-1,-1);body.addView(meter,-1,dp(4));
-  LinearLayout stats=row();
+  stats=row();
   position=text("",12,0xffc7d7f0);
   success=text("✓ 0",12,0xff69e4bc);
   errors=text("! 0",12,0xffffbf72);
@@ -84,6 +89,39 @@ final class OverlayCard extends LinearLayout {
   action.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55ffffff),
     stop?shape(0xffbd385b,0xffe55560,12,false):shape(0xff3165ed,0xff209af1,12,false),null));
  }
+ void idle(){
+  meter.setVisibility(GONE);stats.setVisibility(GONE);
+  status.setText("Очередь не выбрана");
+  action.setText("В VimeUtilities");
+  collapse(true);
+ }
+ void attach(WindowManager wm,WindowManager.LayoutParams layout){
+  android.content.SharedPreferences prefs=getContext().getSharedPreferences("floating",Context.MODE_PRIVATE);
+  layout.gravity=Gravity.TOP|Gravity.END;
+  layout.x=prefs.getInt("right",dp(12));layout.y=prefs.getInt("top",dp(12));
+  header.setOnTouchListener(new View.OnTouchListener(){
+   final int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
+   float a,b;int ox,oy;boolean moved;
+   public boolean onTouch(View v,MotionEvent e){
+    int dx=Math.round(e.getRawX()-a),dy=Math.round(e.getRawY()-b);
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+     a=e.getRawX();b=e.getRawY();ox=layout.x;oy=layout.y;moved=false;
+    }else if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&isAttachedToWindow()){
+     if(!moved&&Math.hypot(dx,dy)<slop)return true;
+     moved=true;
+     android.util.DisplayMetrics screen=getResources().getDisplayMetrics();
+     layout.x=Math.max(0,Math.min(screen.widthPixels-getWidth(),ox-dx));
+     layout.y=Math.max(0,Math.min(screen.heightPixels-getHeight(),oy+dy));
+     wm.updateViewLayout(OverlayCard.this,layout);
+    }else if(e.getActionMasked()==MotionEvent.ACTION_UP){
+     if(moved)prefs.edit().putInt("right",layout.x).putInt("top",layout.y).apply();
+     else v.performClick();
+    }
+    return true;
+   }
+  });
+  wm.addView(this,layout);
+ }
  void running(){action.setText("Стоп");paintAction(true);}
  void progress(int index,int total,int ok,int missed){
   position.setText(index+" / "+total);
@@ -91,12 +129,12 @@ final class OverlayCard extends LinearLayout {
   errors.setText("! "+missed);errors.setContentDescription("Ошибок и пропусков "+missed);
   bar.animate().scaleX(total==0?0:Math.min(1f,(float)index/total)).setDuration(180).start();
  }
- void result(String reason,OnClickListener dismiss){
+ void result(String reason,OnClickListener open){
   collapse(false);
   status.setMaxLines(8);
   status.setTextColor("Завершено".equals(reason)?0xff69e4bc:0xffffcb8a);
   status.setText(reason);action.setEnabled(true);
-  action.setText("Закрыть");action.setOnClickListener(dismiss);paintAction(false);
+  action.setText("В VimeUtilities");action.setOnClickListener(open);paintAction(false);
  }
  private void collapse(boolean hide){
   compact=hide;

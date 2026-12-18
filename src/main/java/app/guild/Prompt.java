@@ -4,6 +4,12 @@ import android.view.accessibility.AccessibilityEvent;
 import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.view.Display;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.os.Handler;
+import android.os.Looper;
+import android.content.Intent;
+import android.graphics.PixelFormat;
 import android.os.Build;
 import org.json.JSONArray;
 import java.io.*;
@@ -13,16 +19,81 @@ public class Prompt extends AccessibilityService {
  static volatile Prompt active;
  GamePanel panel;
  static boolean lastWasGame;
- public void onAccessibilityEvent(AccessibilityEvent e){
-  if(e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&e.getPackageName()!=null&&
-    !getPackageName().contentEquals(e.getPackageName())){
-   lastWasGame=Main.GAME.contentEquals(e.getPackageName())&&GamePanel.isGame(getRootInActiveWindow());
-  }
-  if(panel!=null)panel.event(e);
+ private final PanelVisibility visibility=new PanelVisibility();
+ private final Handler timer=new Handler(Looper.getMainLooper());
+ private final Runnable refresh=this::refreshIdle;
+ private OverlayCard idle;
+ private int idleWindow=-1,retries;
+ void attachPanel(GamePanel task){
+  timer.removeCallbacks(refresh);
+  hideIdle();
+  visibility.taskStarted();
+  panel=task;
  }
- public void onInterrupt(){if(panel!=null)panel.stop();}
- protected void onServiceConnected(){active=this;}
- public void onDestroy(){onInterrupt();active=null;super.onDestroy();}
+ void detachPanel(GamePanel task){
+  if(panel!=task)return;
+  panel=null;
+  schedule(120);
+ }
+ void hideForVisit(int window){
+  visibility.dismiss(window);
+  hideIdle();
+ }
+ private void hideIdle(){
+  if(idle==null)return;
+  OverlayCard previous=idle;idle=null;idleWindow=-1;
+  if(previous.isAttachedToWindow())getSystemService(WindowManager.class).removeViewImmediate(previous);
+ }
+ private void schedule(long delay){
+  timer.removeCallbacks(refresh);
+  if(active==this&&panel==null)timer.postDelayed(refresh,delay);
+ }
+ private void refreshIdle(){
+  if(active!=this||panel!=null)return;
+  try{
+   AccessibilityNodeInfo root=GamePanel.gameRoot(this,true);
+   int window=root==null?-1:root.getWindowId();
+   if(idleWindow!=window)hideIdle();
+   if(visibility.showIdle(window,android.provider.Settings.canDrawOverlays(this),panel!=null)){
+    if(idle==null){
+     OverlayCard bubble=new OverlayCard(this,false,v->openUtility(),v->hideForVisit(window));
+     bubble.idle();
+     WindowManager.LayoutParams layout=new WindowManager.LayoutParams(-2,-2,
+       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+     bubble.attach(getSystemService(WindowManager.class),layout);
+     idle=bubble;idleWindow=window;
+    }
+   }else hideIdle();
+   if(window>=0)schedule(500);
+   else if(retries>0){retries--;schedule(300);}
+  }catch(RuntimeException e){hideIdle();}
+ }
+ private void openUtility(){
+  try{
+   startActivity(new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|
+     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+  }catch(RuntimeException e){
+   android.widget.Toast.makeText(this,"Открой VimeUtilities через недавние приложения",android.widget.Toast.LENGTH_LONG).show();
+  }
+ }
+ public void onAccessibilityEvent(AccessibilityEvent e){
+  boolean windowChanged=e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+  boolean gameEvent=Main.GAME.contentEquals(String.valueOf(e.getPackageName()));
+  if(windowChanged&&e.getPackageName()!=null&&!getPackageName().contentEquals(e.getPackageName())){
+   lastWasGame=gameEvent&&GamePanel.isGame(getRootInActiveWindow());
+  }
+  if(gameEvent)retries=8;
+  if(panel!=null){panel.event(e);return;}
+  if(windowChanged||e.getEventType()==AccessibilityEvent.TYPE_WINDOWS_CHANGED)schedule(0);
+  else if(gameEvent&&idle==null&&!timer.hasMessages(0))schedule(100);
+ }
+ public void onInterrupt(){
+  if(panel!=null)panel.dismiss();
+  timer.removeCallbacks(refresh);hideIdle();
+ }
+ protected void onServiceConnected(){active=this;retries=4;schedule(0);}
+ public void onDestroy(){active=null;onInterrupt();super.onDestroy();}
  static void check(IntConsumer result){
   Prompt p=active;
   if(p==null||Build.VERSION.SDK_INT<30){result.accept(-1);return;}
