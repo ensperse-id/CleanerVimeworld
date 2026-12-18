@@ -371,6 +371,7 @@ landscape()
   this.io=io
   this.index=this.errors=this.serial=this.sentCount=0
   this.phase='Готово'
+  this.nextAllowedAt=0
   this.log=[]
   this.finished=false
  }
@@ -384,8 +385,15 @@ landscape()
  }
  next(){
   if(this.finished)return
-  this.phase='Проверка'
   this.invalidate()
+  const remaining=Math.ceil(this.nextAllowedAt-performance.now())
+  if(remaining>0){
+   this.phase='Интервал'
+   this.show()
+   this.timer=setTimeout(()=>this.next(),remaining)
+   return
+  }
+  this.phase='Проверка'
   const row=this.rows[this.index],serial=this.serial
   if(!row)return this.stop('Завершено')
   this.show()
@@ -413,6 +421,7 @@ landscape()
  }
  completed(ticket){
   if(this.finished||this.phase!=='Выполнение'||ticket!==this.serial)return
+  this.nextAllowedAt=performance.now()+1000
   this.sentCount++
   this.log.push(this.current.name+' · команды отправлены · '+this.current.hits.join(', '))
   this.advance()
@@ -432,7 +441,7 @@ landscape()
   this.timer=setTimeout(()=>this.next(),ms)
  }
  pause(){
-  if(!['Проверка','Лимит API'].includes(this.phase)||this.finished)return
+  if(!['Проверка','Интервал','Лимит API'].includes(this.phase)||this.finished)return
   this.invalidate()
   this.phase='Пауза'
   this.show()
@@ -913,7 +922,7 @@ function begin(id,guildName,rows){
     phase+' · '+name+' '+i+'/'+n+' · отправлено пар команд '+sentCount+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
-   el('pause').disabled=!['Проверка','Лимит API','Пауза'].includes(phase)
+   el('pause').disabled=!['Проверка','Интервал','Лимит API','Пауза'].includes(phase)
    Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,sentCount,errors)
   },
   finish(){

@@ -502,7 +502,7 @@ function begin(id,guildName,rows){
     phase+' · '+name+' '+i+'/'+n+' · отправлено пар команд '+sentCount+' · ошибок/пропусков '+errors
    el('progress').textContent=line
    el('pause').textContent=phase==='Пауза'?'Продолжить':'Пауза'
-   el('pause').disabled=!['Проверка','Лимит API','Пауза'].includes(phase)
+   el('pause').disabled=!['Проверка','Интервал','Лимит API','Пауза'].includes(phase)
    Native.report(phase,[new Date().toLocaleString(), 'Гильдия · ID '+id,line,...log].join('\n'),name,i,n,sentCount,errors)
   },
   finish(){

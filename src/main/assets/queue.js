@@ -5,6 +5,7 @@ class ReviewQueue {
   this.io=io
   this.index=this.errors=this.serial=this.sentCount=0
   this.phase='Готово'
+  this.nextAllowedAt=0
   this.log=[]
   this.finished=false
  }
@@ -18,8 +19,15 @@ class ReviewQueue {
  }
  next(){
   if(this.finished)return
-  this.phase='Проверка'
   this.invalidate()
+  const remaining=Math.ceil(this.nextAllowedAt-performance.now())
+  if(remaining>0){
+   this.phase='Интервал'
+   this.show()
+   this.timer=setTimeout(()=>this.next(),remaining)
+   return
+  }
+  this.phase='Проверка'
   const row=this.rows[this.index],serial=this.serial
   if(!row)return this.stop('Завершено')
   this.show()
@@ -47,6 +55,7 @@ class ReviewQueue {
  }
  completed(ticket){
   if(this.finished||this.phase!=='Выполнение'||ticket!==this.serial)return
+  this.nextAllowedAt=performance.now()+1000
   this.sentCount++
   this.log.push(this.current.name+' · команды отправлены · '+this.current.hits.join(', '))
   this.advance()
@@ -66,7 +75,7 @@ class ReviewQueue {
   this.timer=setTimeout(()=>this.next(),ms)
  }
  pause(){
-  if(!['Проверка','Лимит API'].includes(this.phase)||this.finished)return
+  if(!['Проверка','Интервал','Лимит API'].includes(this.phase)||this.finished)return
   this.invalidate()
   this.phase='Пауза'
   this.show()

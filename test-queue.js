@@ -14,6 +14,8 @@ async function test(){
  assert.equal(kicks.length,1);assert.equal(q.index,0)
  q.completed(kicks[0]+1);assert.equal(q.index,0)
  q.completed(kicks[0]);q.completed(kicks[0]);assert.equal(q.sentCount,1)
+ assert.equal(q.phase,'Интервал');assert.equal(calls.length,2)
+ await wait(1020)
  assert.equal(calls.length,3)
  q.result(calls[2],{...rows[1],role:'ELDER'})
  assert.equal(q.index,2);assert.equal(q.errors,1);assert.equal(finished,1)
@@ -34,22 +36,41 @@ async function test(){
  next.completed(first);next.completed(first)
  assert.equal(next.index,1);assert.equal(next.errors,0);assert.equal(next.sentCount,1)
  assert.match(next.log[0],/команды отправлены/)
+ assert.equal(next.phase,'Интервал')
+ next.pause();next.start();assert.equal(next.phase,'Интервал')
+ await wait(1020)
  assert.equal(next.phase,'Проверка')
  next.result(next.serial,rows[1]);next.completed(kicks.at(-1))
  assert.equal(next.index,2);assert.equal(next.sentCount,2)
  assert.equal(next.phase,'Завершено')
- const many=Array.from({length:600},(_,id)=>({...rows[0],id:id+1,name:'User'+(id+1)}))
- const full=new Queue(many,{max:10,delay:3000,timeout:1000},{
-  check(r,n){calls.push(n)},kick(r,n){kicks.push(n)},show(){},finish(){}
- })
- full.start()
- for(const row of many){
-  assert.equal(full.phase,'Проверка')
-  full.result(calls.at(-1),row)
-  assert.equal(full.phase,'Выполнение')
-  full.completed(kicks.at(-1))
- }
- assert.equal(full.phase,'Завершено');assert.equal(full.sentCount,600)
+ const realTimers={performance:global.performance,setTimeout:global.setTimeout,clearTimeout:global.clearTimeout}
+ let now=0,timer
+ global.performance={now:()=>now}
+ global.setTimeout=(fn,ms)=>timer={fn,ms}
+ global.clearTimeout=id=>{if(id===timer)timer=null}
+ try{
+  const cancelled=create();cancelled.start();cancelled.result(cancelled.serial,rows[0])
+  cancelled.completed(kicks.at(-1));cancelled.stop();assert.equal(timer,null)
+  const many=Array.from({length:600},(_,id)=>({...rows[0],id:id+1,name:'User'+(id+1)}))
+  const full=new Queue(many,{max:10,delay:3000,timeout:1000},{
+   check(r,n){calls.push(n)},kick(r,n){kicks.push(n)},show(){},finish(){}
+  })
+  full.start()
+  for(const row of many){
+   assert.equal(full.phase,'Проверка')
+   full.result(calls.at(-1),row)
+   assert.equal(full.phase,'Выполнение')
+   full.completed(kicks.at(-1))
+   if(full.index<many.length){
+    assert.equal(timer.ms,1000)
+    now+=999;timer.fn()
+    assert.equal(full.phase,'Интервал');assert.equal(timer.ms,1)
+    now++;timer.fn()
+   }
+  }
+  assert.equal(full.phase,'Завершено');assert.equal(full.sentCount,600)
+  assert.equal(timer,null)
+ }finally{Object.assign(global,realTimers)}
  const quota=create();quota.start()
  const old=quota.serial;quota.limited(old,5);quota.result(old,rows[0])
  assert.equal(quota.phase,'Лимит API');assert.equal(quota.index,0)
