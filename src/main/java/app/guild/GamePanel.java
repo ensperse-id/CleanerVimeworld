@@ -240,7 +240,6 @@ final class GamePanel {
   if(playing||closed||approved.isEmpty())return;
   playing=true;card.running();update("Проверяем состав…");
   if(!ready()){abort("Окно игры недоступно");return;}
-  host.rememberQueue(guild,approved.values());
   phase="Старт";progressBy=SystemClock.elapsedRealtime()+5000;
   host.js("queue?.start()");
  }

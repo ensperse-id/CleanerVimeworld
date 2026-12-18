@@ -4,7 +4,7 @@ function demo(){
  const demoSkin=name=>({SnowPeak:'alex',RiverFox:'steve',Storm:'alex'})[name]||'custom'
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
-  recentNames:()=> '[]',schedule:(run,ticket,ms)=>setTimeout(()=>wakeQueue(run,ticket),ms),
+  schedule:(run,ticket,ms)=>setTimeout(()=>wakeQueue(run,ticket),ms),
   settings:()=>JSON.stringify({guild:'Демо'}),
   chatEnabled:()=>false,chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,calibrate(){help();calibrationEnded()},cancelCalibration(){calibrationEnded()},kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.lastReport||'',report:(line,j)=>window.lastReport=j,

@@ -89,15 +89,6 @@ public class Main extends Activity {
  void js(String script){
   runOnUiThread(()->{if(!isDestroyed())view.evaluateJavascript(script,null);});
  }
- private SharedPreferences recent(){
-  return getSharedPreferences("recentQueues",MODE_PRIVATE);
- }
- void rememberQueue(int guild,java.util.Collection<String> names){
-  SharedPreferences.Editor edit=recent().edit();
-  long now=System.currentTimeMillis();
-  for(String name:names)edit.putLong(RecentQueue.key(guild,name),now);
-  edit.apply();
- }
  void closePanel(){
   if(panel!=null){panel.close();panel=null;}
   if(pending!=null)pending.cancel(true);
@@ -273,21 +264,6 @@ public class Main extends Activity {
   @JavascriptInterface public boolean chatConnected(){return Prompt.active!=null;}
   @JavascriptInterface public boolean panelAllowed(){return overlayAllowed();}
   @JavascriptInterface public boolean restrictedSettings(){return Build.VERSION.SDK_INT>=33;}
-  @JavascriptInterface public String recentNames(int guild){
-   SharedPreferences prefs=recent();
-   SharedPreferences.Editor edit=prefs.edit();
-   JSONArray names=new JSONArray();
-   long now=System.currentTimeMillis();
-   String prefix=guild+"/";
-   for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){
-    String key=entry.getKey();
-    if(!(entry.getValue() instanceof Long)||!RecentQueue.active((Long)entry.getValue(),now))
-     edit.remove(key);
-    else if(key.startsWith(prefix))names.put(key.substring(prefix.length()));
-   }
-   edit.apply();
-   return names.toString();
-  }
   @JavascriptInterface public void schedule(int run,int ticket,int ms){
    GamePanel active=panel;
    runOnUiThread(()->{if(active!=null&&panel==active)active.schedule(run,ticket,ms);});
