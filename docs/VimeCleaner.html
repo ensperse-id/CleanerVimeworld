@@ -151,14 +151,22 @@ footer{text-align:center;margin-top:12px}
 #permissionSteps{padding:12px 12px 12px 34px;border-radius:14px;background:#142b4b}
 #permissionSteps li{padding:5px 0}
 #permissionSteps li::marker{font-weight:bold;color:#91d6ff}
-#restrictedHelp summary{cursor:pointer;color:#a6d9ff;padding:12px 0;font-weight:bold}
 #restrictedHelp p{font-size:14px}
 #openSettings{background:#236cdf}
 
 #accessState:disabled,#overlayState:disabled{opacity:1;color:#83ebce;background:#103137}
 #restrictedHelp{margin-top:8px}
-#restrictedHelp summary{padding:10px 0}
+#restrictedHelp strong{display:block;color:#9edbff;margin-top:14px}
+#restrictedHelp p,#restrictedHelp small{margin:6px 0}
+#setupCard{padding:14px 16px;margin-top:12px}
+#setupCard button{margin-top:10px;color:#a6dcff}
+#setupCard p{font-size:14px;margin:12px 0 6px}
+#setupCard small{margin:6px 0;line-height:1.5}
+#coordPair{display:flex;gap:12px;flex-wrap:wrap}
+#coordPair label{display:flex;align-items:center;gap:8px;flex:1}
+#permissionSteps{margin:10px 0}
 #permissionHelp #later{background:transparent;color:#aec4df}
+#restrictedHelp:not([hidden]) + #permissionSteps{list-style:disc;padding-left:28px}
 </style>
 <header>
 <canvas width=216 height=92 role=img aria-label="VimeUtilities"></canvas>
@@ -208,18 +216,36 @@ footer{text-align:center;margin-top:12px}
 <button id=pause onclick="queue.phase==='Пауза'?queue.start():queue.pause()">Пауза</button>
 <button onclick="queue.stop()">Стоп</button></div></div>
 <div id=msg role=status></div><div id=list></div>
+<template id=prepare>
+<section id=setupCard>
+<strong id=setupHint></strong>
+<button id=setupOverlay type=button onclick="permissionHelp('overlay')">Разрешить панель поверх игры</button>
+<button id=setupAccess type=button onclick="permissionHelp('access')">Включить управление чатом</button>
+<div id=setupLog>
+<p><b>latest.log</b> — журнал VimeWorld. По нему проверяем твой ник и ответ сервера после исключения. Без него автоочистка недоступна.</p>
+<small>Если откроются «Недавние», нажми ☰ слева вверху → VimeWorld → .minecraft → logs → latest.log.</small>
+<button type=button id=chooseGameLog onclick="Native.chooseLog()">Выбрать файл latest.log</button>
+</div>
+<div id=setupCoords>
+<p>Центр кнопки чата в игре, в процентах от левого верхнего угла</p>
+<div id=coordPair></div>
+<small>X от 0,1 до 30 % · Y от 1 до 99 %</small>
+</div>
+</section>
+<button id=confirm type=button disabled></button>
+</template>
 <dialog id=permissionHelp aria-labelledby=permissionTitle>
 <h2 id=permissionTitle></h2>
 <p id=permissionReason></p>
+<div id=restrictedHelp hidden>
+<strong>1. Разреши доступ на Xiaomi</strong>
+<p>Открой карточку и прокрути до самого низа. Включи «Предоставить доступ к ограниченным настройкам» и вернись сюда.</p>
+<small>Уже включено? Перейди к шагу 2. На других телефонах проверь меню ⋮</small>
+<button type=button id=appInfo>Открыть карточку VimeUtilities</button>
+<strong>2. Включи службу</strong>
+</div>
 <ol id=permissionSteps></ol>
 <button type=button id=openSettings>Открыть настройки Android</button>
-<details id=restrictedHelp hidden>
-<summary>Служба серая? Как включить</summary>
-<p>На Xiaomi открой карточку приложения и прокрути её до конца. В разделе «Расширенные настройки» включи «Предоставить доступ к ограниченным настройкам».</p>
-<p>Если такого переключателя нет, проверь меню ⋮ → «Разрешить ограниченные настройки».</p>
-<button type=button id=appInfo>Открыть карточку VimeUtilities</button>
-<p>Затем вернись сюда и нажми «Открыть специальные возможности».</p>
-</details>
 <button type=button id=later>Позже</button>
 </dialog>
 <dialog id=botDialog aria-labelledby=botTitle>
@@ -253,8 +279,8 @@ footer{text-align:center;margin-top:12px}
 <details open><summary>Автоматизация</summary>
 <button type=button id=overlayState onclick="permissionHelp('overlay')">Панель поверх игры</button>
 <button type=button id=accessState onclick="permissionHelp('access')">Управление чатом</button>
-<button type=button onclick="Native.chooseLog()">Выбрать latest.log</button>
-<small>В разделе VimeWorld открой папку logs. Журнал нужен для проверки аккаунта и новых ответов чата. Читается на устройстве без копирования.</small>
+<button type=button id=journalState onclick="Native.chooseLog()">Выбрать файл latest.log</button>
+<small>☰ → VimeWorld → .minecraft → logs → latest.log. По журналу проверяем твой ник и ответы сервера. Читаем на устройстве без копирования.</small>
 <label>Лимит игроков<input type=number id=max min=1 max=500 value=10 required></label>
 <label>Интервал, мс<input type=number id=delay min=500 max=60000 value=3000 required></label>
 <label>После открытия чата, мс<input type=number id=chat min=250 max=5000 value=900 required></label>
@@ -274,7 +300,7 @@ footer{text-align:center;margin-top:12px}
  const help=()=>alert('Эта настройка доступна на Android')
  window.Native={
   settings:()=>JSON.stringify({guild:'Демо'}),
-  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,setup:()=> 'preview',appInfo:help,overlayPermission:help,chooseLog:help,kick:help,
+  chatConnected:()=>false,panelAllowed:()=>false,showOverlayIntro:()=>false,journalChosen:()=>false,restrictedSettings:()=>true,appInfo:help,overlayPermission:help,chooseLog:help,kick:help,
   gameState:()=> 'notVisible',status:()=> 'Демо',history:()=>window.journal||'',report:(line,j)=>window.journal=j,
   token:help,verify:help,remove:help,automatic:help,panel:help,finishRun(){},
   scanSkins(batch,json){
@@ -645,7 +671,12 @@ function change(){if(queue)return;cancelSkins();Native.reset();
 }
 change()
 el('form').oninput=()=>{change();savePrefs()}
-el('options').oninput=()=>{change();savePrefs()}
+el('options').oninput=e=>{
+ const inline=el('inline'+e.target.id)
+ if(inline){inline.value=e.target.value;setupChanged()}
+ else change()
+ savePrefs()
+}
 const startDialog=el('startDialog')
 el('cancelStart').onclick=()=>startDialog.close()
 el('form').onsubmit=e=>{
@@ -780,26 +811,28 @@ function showRoster(g,missing){
  if(rows.length)playerList(rows,clean)
  el('msg').scrollIntoView({block:'start'})
  if(clean&&rows.length){
-  const btn=document.createElement('button')
-  btn.id='confirm'
-  btn.dataset.count=rows.length
-  const hint=document.createElement('small')
-  hint.id='setupHint'
-  el('list').append(hint,btn)
+  el('list').append(el('prepare').content.cloneNode(true))
+  const btn=el('confirm')
+  btn.textContent='Запуск · '+rows.length
+  for(const key of ['x','y']){
+   const field=el(key).cloneNode()
+   field.id='inline'+key
+   field.value=el(key).value
+   field.inputMode='decimal'
+   const label=document.createElement('label')
+   label.append(key.toUpperCase()+' % ',field)
+   el('coordPair').append(label)
+   field.oninput=()=>{
+    el(key).value=field.value
+    savePrefs()
+    setupChanged()
+   }
+  }
   setupChanged()
   btn.onclick=()=>{
-   const step=Native.setup()
-   if(step==='overlay'||step==='access'){permissionHelp(step);return}
-   if(step==='log'){Native.chooseLog();return}
-   if(!el('x').value||!el('y').value){
-    optionsOpen()
-    el('x').focus()
-    el('x').scrollIntoView({block:'center'})
-    return
-   }
-   begin(g.id,g.name,rows)
+   setupChanged()
+   if(!btn.disabled)begin(g.id,g.name,rows)
   }
-
  }
 }
 function permissionHelp(step){
@@ -809,13 +842,13 @@ function permissionHelp(step){
  el('openSettings').textContent=access?'Открыть специальные возможности':'Открыть настройки Android'
  el('permissionTitle').textContent=access?'Управление чатом':'Панель поверх игры'
  el('permissionReason').textContent=access?
-  'Для автоочистки нужна служба Android. Она может читать экран и выполнять нажатия, чтобы открыть чат и отправить команды.':
+  'Для автоочистки обязательна служба Android. Она может читать экран и нажимать кнопки для отправки команд.':
   'Разреши VimeUtilities показывать кнопки «Старт» и «Стоп» поверх VimeWorld.'
  const steps=access?[
   'Открой «Скачанные приложения» или «Установленные приложения».',
   'Выбери «Гильдия · проверка запроса».',
-  'Включи верхний переключатель и подтверди доступ. «Быстрый доступ» оставь выключенным.',
-  'Вернись в VimeUtilities. Проверим подключение автоматически.'
+  'Включи верхний переключатель. «Быстрый доступ» не нужен.',
+  'Вернись в VimeUtilities.'
  ]:[
   'Если Android откроет список, выбери VimeUtilities.',
   'Включи «Показывать поверх других приложений».',
@@ -826,8 +859,7 @@ function permissionHelp(step){
   item.textContent=text
   return item
  }))
- el('restrictedHelp').hidden=!access
- el('restrictedHelp').open=false
+ el('restrictedHelp').hidden=!access||!Native.restrictedSettings()
  el('appInfo').onclick=()=>Native.appInfo()
  el('openSettings').onclick=()=>{
   if(access)Native.access()
@@ -846,17 +878,18 @@ function setupChanged(){
  }
  const dialog=el('permissionHelp')
  if(dialog.open&&(dialog.dataset.step==='access'?access:overlay))dialog.close()
+ const log=Native.journalChosen()
+ el('journalState').textContent=log?'✓ latest.log · заменить файл':'Выбрать файл latest.log'
  const btn=el('confirm')
- if(!btn||!el('setupHint'))return
- const step=Native.setup()
- const coords=!el('x').value||!el('y').value
- const next={
-  overlay:['Разрешить показ панели','Панель нужна для запуска и остановки очереди в игре.'],
-  access:['Настроить управление чатом','Для автоочистки обязательно включи службу в специальных возможностях.'],
-  log:['Выбрать latest.log','✓ Служба подключена. Для проверки аккаунта и ответов чата открой VimeWorld → .minecraft → logs → latest.log.']
- }[step]||(coords?['Указать координаты чата','Укажи X и Y кнопки чата в настройках.']:['Запуск','Проверь аккаунт, гильдию и сервер MiniGames. Закрой чат перед запуском.'])
- btn.textContent=next[0]+' · '+btn.dataset.count
- el('setupHint').textContent=next[1]
+ if(!btn)return
+ const coords=['x','y'].every(k=>el(k).value&&el(k).validity.valid)
+ el('setupOverlay').hidden=overlay
+ el('setupAccess').hidden=access
+ el('setupLog').hidden=log
+ if(!coords||!el('setupCard').dataset.initialized)el('setupCoords').hidden=coords
+ el('setupCard').dataset.initialized='1'
+ btn.disabled=!(access&&overlay&&log&&coords)
+ el('setupHint').textContent=btn.disabled?'Подготовка к запуску':'✓ Готово. Закрой чат в MiniGames'
 }
 function lock(b){
  el('form').inert=b

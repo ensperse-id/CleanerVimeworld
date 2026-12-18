@@ -3,6 +3,8 @@ import android.app.*;
 import android.content.*;
 import android.webkit.*;
 import android.os.Bundle;
+import android.os.Build;
+import android.provider.DocumentsContract;
 import org.json.*;
 import android.view.*;
 import android.widget.*;
@@ -105,8 +107,14 @@ public class Main extends Activity {
  private void pickLog(){
   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
    .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+  // Hint for the system picker only. The game provider uses absolute paths as document IDs.
+  String base=Build.VERSION.SDK_INT>=29?"Android/data/"+GAME+"/files":"games/Amethyst";
+  File logs=new File(android.os.Environment.getExternalStorageDirectory(),base+"/.minecraft/logs");
+  i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+    DocumentsContract.buildDocumentUri(GameLog.AUTHORITY,logs.getAbsolutePath()));
+  i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
   try{startActivityForResult(i,PICK_LOG);}
-  catch(ActivityNotFoundException e){toast("Не удалось открыть выбор файла");}
+  catch(ActivityNotFoundException|SecurityException e){toast("Не удалось открыть выбор файла");}
  }
  protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
@@ -228,16 +236,16 @@ public class Main extends Activity {
   @JavascriptInterface public void chooseLog(){runOnUiThread(Main.this::pickLog);}
   @JavascriptInterface public boolean chatConnected(){return Prompt.active!=null;}
   @JavascriptInterface public boolean panelAllowed(){return overlayAllowed();}
-  @JavascriptInterface public String setup(){
-   if(!overlayAllowed())return "overlay";
-   if(Prompt.active==null)return "access";
-   if(gameLog()==null)return "log";
-   return "ready";
+  @JavascriptInterface public boolean restrictedSettings(){return Build.VERSION.SDK_INT>=33;}
+  @JavascriptInterface public boolean journalChosen(){
+   Uri uri=gameLog();
+   return uri!=null&&checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
+     Intent.FLAG_GRANT_READ_URI_PERMISSION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
   }
   @JavascriptInterface public boolean panel(int guild,String approved,float x,float y,int delay,int timeout){
    if(!available())return false;
-   if(!overlayAllowed()){overlayPermission();return false;}
-   if(gameLog()==null){chooseLog();return false;}
+   if(!overlayAllowed()){toast("Разреши показ панели");return false;}
+   if(!journalChosen()){toast("Выбери журнал VimeWorld");return false;}
    if(x<=0||x>30||y<1||y>99||guild<1||timeout<3000||delay<250)return false;
    runOnUiThread(()->{
     installPanel(false,x,y,delay,timeout);

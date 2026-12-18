@@ -147,11 +147,19 @@ footer{text-align:center;margin-top:12px}
 #permissionSteps{padding:12px 12px 12px 34px;border-radius:14px;background:#142b4b}
 #permissionSteps li{padding:5px 0}
 #permissionSteps li::marker{font-weight:bold;color:#91d6ff}
-#restrictedHelp summary{cursor:pointer;color:#a6d9ff;padding:12px 0;font-weight:bold}
 #restrictedHelp p{font-size:14px}
 #openSettings{background:#236cdf}
 
 #accessState:disabled,#overlayState:disabled{opacity:1;color:#83ebce;background:#103137}
 #restrictedHelp{margin-top:8px}
-#restrictedHelp summary{padding:10px 0}
+#restrictedHelp strong{display:block;color:#9edbff;margin-top:14px}
+#restrictedHelp p,#restrictedHelp small{margin:6px 0}
+#setupCard{padding:14px 16px;margin-top:12px}
+#setupCard button{margin-top:10px;color:#a6dcff}
+#setupCard p{font-size:14px;margin:12px 0 6px}
+#setupCard small{margin:6px 0;line-height:1.5}
+#coordPair{display:flex;gap:12px;flex-wrap:wrap}
+#coordPair label{display:flex;align-items:center;gap:8px;flex:1}
+#permissionSteps{margin:10px 0}
 #permissionHelp #later{background:transparent;color:#aec4df}
+#restrictedHelp:not([hidden]) + #permissionSteps{list-style:disc;padding-left:28px}
