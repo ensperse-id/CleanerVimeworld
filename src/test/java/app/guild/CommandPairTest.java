@@ -8,7 +8,9 @@ public class CommandPairTest {
    CommandPair pair=new CommandPair(nick);
    assertFalse(pair.confirming());
    assertEquals("/g kick "+nick,pair.command());
+   assertEquals(5000,pair.beforeEnterMs());
    assertTrue(pair.sent());
+   assertEquals(3000,pair.beforeEnterMs());
    assertTrue(pair.confirming());
    assertEquals("/guild confirm",pair.command());
    assertFalse(pair.sent());

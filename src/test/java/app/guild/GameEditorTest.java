@@ -15,9 +15,20 @@ public class GameEditorTest {
   Field f=new Field();GameEditor editor=new GameEditor();
   assertEquals(ChatInput.Result.WAIT,editor.send(f,"/example"));
   f.value=ChatInput.PADDING;
-  assertEquals(ChatInput.Result.SENT,editor.send(f,"/example"));
+  assertEquals(ChatInput.Result.STAGED,editor.send(f,"/example"));
   assertEquals(ChatInput.Result.BLOCKED,editor.send(f,"/example"));
+  assertEquals(0,f.enters);
+  assertTrue(editor.submit());assertFalse(editor.submit());
   assertEquals(1,f.inserts);assertEquals(1,f.enters);
+ }
+ @Test public void changedDuringWait(){
+  for(boolean stopped:new boolean[]{true,false}){
+   Field f=new Field();f.value="";
+   GameEditor editor=new GameEditor();
+   assertEquals(ChatInput.Result.STAGED,editor.send(f,"/example"));
+   if(stopped)f.change=true;else f.value="edited";
+   assertFalse(editor.submit());assertEquals(0,f.enters);
+  }
  }
  @Test public void stopOrMissingReadback(){
   for(boolean change:new boolean[]{true,false}){

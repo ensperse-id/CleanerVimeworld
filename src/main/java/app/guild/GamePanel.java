@@ -198,7 +198,7 @@ final class GamePanel {
  }
  void schedule(int generation,int ticket,int ms){
   if(closed||!playing||ms<1||ms>300000)return;
-  if(!"Интервал".equals(phase)&&!"Лимит API".equals(phase))return;
+  if(!"Лимит API".equals(phase))return;
   cancelWake();
   wakeAt=SystemClock.elapsedRealtime()+ms;
   progressBy=wakeAt+5000;
@@ -266,24 +266,31 @@ final class GamePanel {
   String command=pair.command();
   AccessibilityNodeInfo n=editor("");
   if(n==null||Build.VERSION.SDK_INT<30||!supportsEnter(n)){
-   if(!viaKeyboard(command))return;
-   sent();return;
+   if(viaKeyboard(command))waitForEnter(input::submit);
+   return;
   }
   Bundle args=new Bundle();
   args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,command);
   if(!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args)){abort("Не удалось ввести команду");return;}
   stagedEditor=n;stagedCommand=command;
+  waitForEnter(()->{
+   AccessibilityNodeInfo field=editor(command);
+   return field!=null&&field.equals(n)&&field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+  });
+ }
+ private void waitForEnter(java.util.function.BooleanSupplier submit){
+  int hold=pair.beforeEnterMs();
+  deadline=inputDeadline=SystemClock.elapsedRealtime()+hold+timeout;
+  update(target+" · "+(pair.confirming()?"подтверждение":"кик")+" · Enter через "+hold/1000+" с");
   timer.postDelayed(()->{
    if(closed)return;
-   AccessibilityNodeInfo field=editor(command);
-   if(field==null||!field.equals(n)||!ready()||SystemClock.elapsedRealtime()>=deadline){
-    abort("Проверь поле чата. Отправка отменена");return;
-   }
-   if(!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())){
-    abort("Не удалось подтвердить отправку. Проверь чат");return;
-   }
-   sent();
-  },160);
+   try{
+    if(!typing||!ready()||SystemClock.elapsedRealtime()>=deadline||!submit.getAsBoolean()){
+     abort("Проверь поле чата. Отправка отменена");return;
+    }
+    sent();
+   }catch(RuntimeException e){abort("Android прервал ввод. Проверь чат");}
+  },hold);
  }
  private void sent(){
   stagedEditor=null;stagedCommand=null;
@@ -292,21 +299,30 @@ final class GamePanel {
   deadline=SystemClock.elapsedRealtime()+timeout;
   if(pair.sent()){
    update(target+" · подтверждение");
-   // Let the keyboard close and the landscape controls return to their positions.
-   timer.postDelayed(()->{
-    if(closed)return;
-    if(!ready()||SystemClock.elapsedRealtime()>=deadline){
-     abort("Не удалось продолжить подтверждение. Проверь чат");return;
-    }
-    awaiting=false;
-    openChat();
-   },225);
+   timer.post(this::reopenChat);
    return;
   }
   update(target+" · команды отправлены");
   awaiting=false;target=null;pair=null;
   progressBy=SystemClock.elapsedRealtime()+5000;
   host.js("completed("+run+","+serial+")");
+ }
+ private void reopenChat(){
+  if(closed)return;
+  try{
+   if(!ready()||SystemClock.elapsedRealtime()>=deadline){
+    abort("Не удалось продолжить подтверждение. Проверь чат");return;
+   }
+   for(AccessibilityWindowInfo window:service.getWindows()){
+    if(window.getType()==AccessibilityWindowInfo.TYPE_INPUT_METHOD){
+     timer.postDelayed(this::reopenChat,50);return;
+    }
+   }
+   AccessibilityNodeInfo root=game();
+   if(root!=null&&hasEditor(root)){timer.postDelayed(this::reopenChat,50);return;}
+   awaiting=false;
+   openChat();
+  }catch(RuntimeException e){abort("Проверь окно игры");}
  }
  void abort(String reason){
   if(closed)return;
@@ -359,12 +375,14 @@ final class GamePanel {
     &&game()!=null&&online()&&android.provider.Settings.canDrawOverlays(host)&&(dev||playing);
   ChatInput.Result result=Build.VERSION.SDK_INT>=33
     ?AndroidEditor.send(service,previousEditor,input,command,valid):ChatInput.Result.WAIT;
-  if(result==ChatInput.Result.WAIT)result=GuildKeys.sendCommand(opened,command,valid);
+  if(result==ChatInput.Result.WAIT)result=GuildKeys.sendCommand(input,opened,command,valid);
   if(result==ChatInput.Result.WAIT){
    update("Подключаем ввод…");
    timer.postDelayed(this::tryInput,50);
   }else if(result==ChatInput.Result.BLOCKED)abort("Ввод не подтверждён. Проверь поле чата");
-  return result==ChatInput.Result.SENT;
+  if(result!=ChatInput.Result.STAGED)return false;
+  if(dev&&!input.submit()){abort("Проверь поле чата");return false;}
+  return true;
  }
  private AccessibilityNodeInfo editor(String expected){
   AccessibilityNodeInfo root=game();
@@ -467,7 +485,7 @@ final class GamePanel {
    long now=SystemClock.elapsedRealtime();
    if("Пауза".equals(phase))progressBy=0;
    else if("Проверка".equals(phase))progressBy=now+timeout+1500;
-   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+5000;
+   else if("Выполнение".equals(phase))progressBy=now+2L*timeout+13000;
    else progressBy=now+5000;
   }
   done=index;ok=sentCount;missed=errors;

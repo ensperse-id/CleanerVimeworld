@@ -10,5 +10,5 @@ final class ChatInput {
  static boolean written(String before,CharSequence after,String command){
   return after!=null&&(before+command).contentEquals(after);
  }
- enum Result { WAIT, BLOCKED, SENT }
+ enum Result { WAIT, BLOCKED, STAGED }
 }

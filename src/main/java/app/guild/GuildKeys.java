@@ -11,7 +11,7 @@ public class GuildKeys extends InputMethodService {
  static String pending;
  public void onDestroy(){if(connected.get()==this)connected.clear();super.onDestroy();}
  // Only permit a newly opened, empty game editor. Never retry a partial write.
- static ChatInput.Result sendCommand(long after,String command,java.util.function.BooleanSupplier valid){
+ static ChatInput.Result sendCommand(GameEditor editor,long after,String command,java.util.function.BooleanSupplier valid){
   GuildKeys ime=connected.get();
   if(ime==null||ime.opened<after)return ChatInput.Result.WAIT;
   EditorInfo info=ime.getCurrentInputEditorInfo();
@@ -27,11 +27,16 @@ public class GuildKeys extends InputMethodService {
   t=connection.getExtractedText(new ExtractedTextRequest(),0);
   if(t==null||t.startOffset!=0||!ChatInput.written(before,t.text,command)||
     ime.getCurrentInputConnection()!=connection||!valid.getAsBoolean())return ChatInput.Result.BLOCKED;
-  if(gameField){
-   return connection.performEditorAction(EditorInfo.IME_ACTION_DONE)?ChatInput.Result.SENT:ChatInput.Result.BLOCKED;
-  }
-  ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
-  return ChatInput.Result.SENT;
+  long session=ime.opened;
+  return editor.stage(()->{
+   if(connected.get()!=ime||session!=ime.opened||ime.getCurrentInputConnection()!=connection||!valid.getAsBoolean())return false;
+   ExtractedText current=connection.getExtractedText(new ExtractedTextRequest(),0);
+   if(current==null||current.startOffset!=0||!ChatInput.written(before,current.text,command)
+     ||ime.getCurrentInputConnection()!=connection||!valid.getAsBoolean())return false;
+   if(gameField)return connection.performEditorAction(EditorInfo.IME_ACTION_DONE);
+   ime.sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER);
+   return true;
+  });
  }
  static String gameField(android.content.Context context,EditorInfo info){
   try{return context.getPackageManager().getResourcesForApplication(Main.GAME).getResourceName(info.fieldId);}
